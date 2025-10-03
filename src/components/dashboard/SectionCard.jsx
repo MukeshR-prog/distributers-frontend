@@ -4,13 +4,13 @@ import React from "react";
 
 export default function SectionCard({ title, description, actions, children, className = "" }) {
   return (
-    <div className={`bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden ${className}`}>
+    <div className={`bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden ${className}`}>
       {/* Card Header */}
-      <div className="px-6 py-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="px-6 py-5 border-b border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h3 className="text-lg font-bold text-gray-900 leading-6">{title}</h3>
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white leading-6">{title}</h3>
           {description && (
-            <p className="mt-1 text-sm text-gray-500 font-medium">
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 font-medium">
               {description}
             </p>
           )}

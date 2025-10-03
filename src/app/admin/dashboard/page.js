@@ -7,6 +7,7 @@ import { countryCodes } from "../../../utils/countryCodes";
 import KPICard from "../../../components/dashboard/KPICard";
 import SectionCard from "../../../components/dashboard/SectionCard";
 import DashboardHeader from "../../../components/dashboard/DashboardHeader";
+import ThemeToggle from "../../../components/common/ThemeToggle";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -358,14 +359,14 @@ export default function AdminDashboard() {
       className={`px-5 py-2.5 font-semibold text-sm rounded-xl transition-all duration-200 border ${
         activeTab === id
           ? "bg-blue-600 text-white shadow-md shadow-blue-500/15 border-blue-600"
-          : "bg-white text-gray-600 hover:bg-gray-50 border-gray-200"
+          : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 border-gray-200 dark:border-gray-800"
       }`}
     >
       {label}
       {count !== null && (
         <span
           className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${
-            activeTab === id ? "bg-blue-500 text-white" : "bg-gray-100 text-gray-600"
+            activeTab === id ? "bg-blue-500 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400"
           }`}
         >
           {count}
@@ -375,9 +376,9 @@ export default function AdminDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-50 flex flex-col font-sans">
       {/* Global Top Navigation */}
-      <div className="bg-white border-b border-gray-200/80 sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/90">
+      <div className="bg-white/90 dark:bg-gray-900/90 border-b border-gray-200/80 dark:border-gray-800/80 sticky top-0 z-30 shadow-sm backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center">
@@ -396,29 +397,32 @@ export default function AdminDashboard() {
                   />
                 </svg>
               </div>
-              <span className="text-lg font-bold text-gray-900 tracking-tight">
+              <span className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">
                 Distribution System
               </span>
             </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-red-600 hover:text-red-700 hover:bg-red-50/50 rounded-xl transition-all duration-200 border border-transparent hover:border-red-100"
-            >
-              <svg
-                className="h-4.5 w-4.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+            <div className="flex items-center gap-3">
+              <ThemeToggle />
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-red-600 hover:text-red-700 hover:bg-red-50/50 dark:hover:bg-red-950/20 rounded-xl transition-all duration-200 border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                />
-              </svg>
-              Logout
-            </button>
+                <svg
+                  className="h-4.5 w-4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                  />
+                </svg>
+                Logout
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -426,12 +430,12 @@ export default function AdminDashboard() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-grow flex flex-col">
         {/* Success/Error Alerts */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
+          <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-800 dark:text-red-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
               <span className="text-sm font-medium">{error}</span>
               <button
                 onClick={() => setError("")}
-                className="ml-4 text-red-600 hover:text-red-800 focus:outline-none"
+                className="ml-4 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 focus:outline-none"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -442,12 +446,12 @@ export default function AdminDashboard() {
         )}
 
         {success && (
-          <div className="mb-6 p-4 bg-green-50 border border-green-200 text-green-800 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
+          <div className="mb-6 p-4 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 text-green-800 dark:text-green-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
               <span className="text-sm font-medium">{success}</span>
               <button
                 onClick={() => setSuccess("")}
-                className="ml-4 text-green-600 hover:text-green-800 focus:outline-none"
+                className="ml-4 text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 focus:outline-none"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -546,23 +550,23 @@ export default function AdminDashboard() {
               >
                 <div className="space-y-5">
                   {[
-                    { label: "Completed", count: dashboardStats.completedRecords, color: "bg-green-500", text: "text-green-800", bg: "bg-green-100" },
-                    { label: "In Progress", count: dashboardStats.inProgressRecords, color: "bg-blue-500", text: "text-blue-800", bg: "bg-blue-100" },
-                    { label: "Pending", count: dashboardStats.pendingRecords, color: "bg-yellow-500", text: "text-yellow-800", bg: "bg-yellow-100" },
-                    { label: "Failed", count: dashboardStats.failedRecords, color: "bg-red-500", text: "text-red-800", bg: "bg-red-100" }
+                    { label: "Completed", count: dashboardStats.completedRecords, color: "bg-green-500", text: "text-green-800 dark:text-green-400", bg: "bg-green-100 dark:bg-green-950/20" },
+                    { label: "In Progress", count: dashboardStats.inProgressRecords, color: "bg-blue-500", text: "text-blue-800 dark:text-blue-400", bg: "bg-blue-100 dark:bg-blue-950/20" },
+                    { label: "Pending", count: dashboardStats.pendingRecords, color: "bg-yellow-500", text: "text-yellow-800 dark:text-yellow-400", bg: "bg-yellow-100 dark:bg-yellow-950/20" },
+                    { label: "Failed", count: dashboardStats.failedRecords, color: "bg-red-500", text: "text-red-800 dark:text-red-400", bg: "bg-red-100 dark:bg-red-950/20" }
                   ].map((status) => {
                     const percentage = dashboardStats.totalRecords > 0
                       ? Math.round((status.count / dashboardStats.totalRecords) * 100)
                       : 0;
                     return (
                       <div key={status.label} className="space-y-1.5">
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="font-semibold text-gray-700">{status.label}</span>
-                          <span className="font-bold text-gray-900">
-                            {status.count} <span className="text-gray-400 font-medium">({percentage}%)</span>
+                        <div className="flex justify-between items-center text-sm font-semibold">
+                          <span className="text-gray-700 dark:text-gray-300">{status.label}</span>
+                          <span className="text-gray-900 dark:text-white">
+                            {status.count} <span className="text-gray-400 dark:text-gray-500 font-medium">({percentage}%)</span>
                           </span>
                         </div>
-                        <div className="w-full bg-gray-100 rounded-full h-2">
+                        <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
                           <div
                             className={`${status.color} h-2 rounded-full transition-all duration-500`}
                             style={{ width: `${percentage}%` }}
@@ -584,32 +588,32 @@ export default function AdminDashboard() {
                     dashboardStats.recentActivity.map((activity, index) => (
                       <div
                         key={index}
-                        className="flex items-start space-x-3.5 p-3.5 bg-gray-50/50 hover:bg-gray-50 border border-gray-100 rounded-xl transition-all duration-200"
+                        className="flex items-start space-x-3.5 p-3.5 bg-gray-50/50 dark:bg-gray-950/40 hover:bg-gray-50 dark:hover:bg-gray-800/30 border border-gray-100 dark:border-gray-800/60 rounded-xl transition-all duration-200"
                       >
                         <div className="flex-shrink-0">
-                          <div className="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
+                          <div className="w-9 h-9 bg-blue-50 dark:bg-blue-950/40 rounded-xl flex items-center justify-center text-blue-600 dark:text-blue-400">
                             <svg className="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                             </svg>
                           </div>
                         </div>
                         <div className="flex-grow min-w-0">
-                          <p className="text-sm font-bold text-gray-900 truncate">
+                          <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
                             {activity.action}
                           </p>
-                          <p className="text-xs font-semibold text-gray-500 truncate mt-0.5">
+                          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 truncate mt-0.5">
                             {activity.fileName}
                           </p>
-                          <p className="text-[11px] text-gray-400 font-medium mt-1">
+                          <p className="text-[11px] text-gray-400 dark:text-gray-500 font-medium mt-1">
                             {activity.recordCount} records • {new Date(activity.date).toLocaleDateString()}
                           </p>
                         </div>
                         <div className="flex-shrink-0">
                           <span
-                            className={`inline-flex px-2 py-0.5 text-xs font-bold rounded-full ${
+                            className={`inline-flex px-2 py-0.5 text-xs font-bold rounded-full border ${
                               activity.status === "completed"
-                                ? "bg-green-50 text-green-700 border border-green-100"
-                                : "bg-yellow-50 text-yellow-700 border border-yellow-100"
+                                ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
+                                : "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-400 border-yellow-100 dark:border-yellow-900/30"
                             }`}
                           >
                             {activity.status}
@@ -618,7 +622,7 @@ export default function AdminDashboard() {
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-12 text-gray-400 font-medium">
+                    <div className="text-center py-12 text-gray-400 dark:text-gray-500 font-medium">
                       No recent activity logs available.
                     </div>
                   )}
@@ -657,39 +661,39 @@ export default function AdminDashboard() {
                   return (
                     <div
                       key={agent._id}
-                      className="border border-gray-200/80 rounded-2xl p-5 hover:border-gray-300 hover:shadow-sm transition-all duration-200 bg-white"
+                      className="border border-gray-200/80 dark:border-gray-800 rounded-2xl p-5 hover:border-gray-300 dark:hover:border-gray-700 hover:shadow-sm transition-all duration-200 bg-white dark:bg-gray-900"
                     >
                       <div className="flex items-center justify-between mb-3 gap-2">
-                        <h4 className="text-sm font-bold text-gray-900 truncate">
+                        <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
                           {agent.name}
                         </h4>
                         <span
                           className={`inline-flex px-2 py-0.5 text-xs font-bold rounded-full border ${
                             agent.isActive
-                              ? "bg-green-50 text-green-700 border-green-100"
-                              : "bg-red-50 text-red-700 border-red-100"
+                              ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
+                              : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
                           }`}
                         >
                           {agent.isActive ? "Active" : "Inactive"}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-400 font-semibold truncate mb-4">
+                      <p className="text-xs text-gray-400 dark:text-gray-500 font-semibold truncate mb-4">
                         {agent.email}
                       </p>
                       <div className="space-y-2.5">
                         <div className="flex justify-between text-xs font-medium">
-                          <span className="text-gray-500">Assigned Records</span>
-                          <span className="text-gray-900 font-bold">{agentRecords}</span>
+                          <span className="text-gray-500 dark:text-gray-400">Assigned Records</span>
+                          <span className="text-gray-900 dark:text-white font-bold">{agentRecords}</span>
                         </div>
                         <div className="flex justify-between text-xs font-medium">
-                          <span className="text-gray-500">Completed Task Count</span>
-                          <span className="text-green-600 font-bold">{agentCompleted}</span>
+                          <span className="text-gray-500 dark:text-gray-400">Completed Task Count</span>
+                          <span className="text-green-600 dark:text-green-400 font-bold">{agentCompleted}</span>
                         </div>
                         <div className="flex justify-between text-xs font-medium">
-                          <span className="text-gray-500">Completion rate</span>
-                          <span className="text-gray-900 font-bold">{completionRate}%</span>
+                          <span className="text-gray-500 dark:text-gray-400">Completion rate</span>
+                          <span className="text-gray-900 dark:text-white font-bold">{completionRate}%</span>
                         </div>
-                        <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2">
+                        <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5 mt-2">
                           <div
                             className="bg-green-500 h-1.5 rounded-full transition-all duration-300"
                             style={{ width: `${completionRate}%` }}
@@ -723,8 +727,8 @@ export default function AdminDashboard() {
             >
               {/* Form to Create Agent */}
               {showAddAgent && (
-                <div className="mb-6 p-5 border border-gray-100 rounded-2xl bg-gray-50/50 animate-in fade-in slide-in-from-top-2">
-                  <h3 className="text-sm font-bold text-gray-800 mb-3">Add New Agent Details</h3>
+                <div className="mb-6 p-5 border border-gray-100 dark:border-gray-800 rounded-2xl bg-gray-50/50 dark:bg-gray-950/30 animate-in fade-in slide-in-from-top-2">
+                  <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-3">Add New Agent Details</h3>
                   <form
                     onSubmit={handleAddAgent}
                     className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
@@ -734,7 +738,7 @@ export default function AdminDashboard() {
                       placeholder="Full Name"
                       value={agentForm.name}
                       onChange={(e) => setAgentForm({ ...agentForm, name: e.target.value })}
-                      className="px-3.5 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                       required
                     />
                     <input
@@ -742,13 +746,13 @@ export default function AdminDashboard() {
                       placeholder="Email Address"
                       value={agentForm.email}
                       onChange={(e) => setAgentForm({ ...agentForm, email: e.target.value })}
-                      className="px-3.5 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                       required
                     />
                     <select
                       value={agentForm.countryCode}
                       onChange={(e) => setAgentForm({ ...agentForm, countryCode: e.target.value })}
-                      className="px-3.5 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                       required
                     >
                       {countryCodes.map((country) => (
@@ -762,7 +766,7 @@ export default function AdminDashboard() {
                       placeholder="Phone (10-digits)"
                       value={agentForm.phone}
                       onChange={(e) => setAgentForm({ ...agentForm, phone: e.target.value })}
-                      className="px-3.5 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                       maxLength="10"
                       pattern="[0-9]{10}"
                       required
@@ -772,7 +776,7 @@ export default function AdminDashboard() {
                       placeholder="Security Password"
                       value={agentForm.password}
                       onChange={(e) => setAgentForm({ ...agentForm, password: e.target.value })}
-                      className="px-3.5 py-2 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white font-medium"
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                       required
                     />
                     <div className="flex space-x-2 sm:col-span-2 lg:col-span-1">
@@ -786,7 +790,7 @@ export default function AdminDashboard() {
                       <button
                         type="button"
                         onClick={() => setShowAddAgent(false)}
-                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 font-semibold text-sm"
+                        className="px-4 py-2 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 font-semibold text-sm"
                       >
                         Cancel
                       </button>
@@ -797,44 +801,44 @@ export default function AdminDashboard() {
 
               {/* Agents List Table */}
               <div className="overflow-x-auto -mx-6">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50/50">
+                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                  <thead className="bg-gray-50/50 dark:bg-gray-800/30">
                     <tr>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Name
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Email
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Phone Number
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Status
                       </th>
-                      <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-100">
+                  <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800/50">
                     {agents.map((agent) => (
-                      <tr key={agent._id} className="hover:bg-gray-50/40 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
+                      <tr key={agent._id} className="hover:bg-gray-50/40 dark:hover:bg-gray-800/20 transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
                           {agent.name}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-semibold">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-semibold">
                           {agent.email}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-semibold">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-semibold">
                           {agent.mobile || `${agent.countryCode}${agent.phone}`}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span
                             className={`inline-flex px-2 py-0.5 text-xs font-bold rounded-full border ${
                               agent.isActive
-                                ? "bg-green-50 text-green-700 border-green-100"
-                                : "bg-red-50 text-red-700 border-red-100"
+                                ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
+                                : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
                             }`}
                           >
                             {agent.isActive ? "active" : "inactive"}
@@ -843,7 +847,7 @@ export default function AdminDashboard() {
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold">
                           <button
                             onClick={() => handleDeleteAgent(agent._id)}
-                            className="text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100"
+                            className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/50 dark:hover:bg-red-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
                           >
                             Delete
                           </button>
@@ -854,7 +858,7 @@ export default function AdminDashboard() {
                 </table>
 
                 {agents.length === 0 && (
-                  <div className="text-center py-12 text-gray-400 font-medium">
+                  <div className="text-center py-12 text-gray-400 dark:text-gray-500 font-medium">
                     No agents found. Add your first agent using the action button.
                   </div>
                 )}
@@ -869,19 +873,19 @@ export default function AdminDashboard() {
               title="Upload & Process Workloads"
               description="Import data templates to dispatch sequential and balanced queues."
             >
-              <div className="mb-8 p-5 bg-blue-50/50 border border-blue-100 rounded-2xl flex items-start">
-                <svg className="h-5 w-5 text-blue-600 mt-0.5 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="mb-8 p-5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30 rounded-2xl flex items-start">
+                <svg className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-blue-900">Format Instructions</h4>
-                  <p className="text-xs text-blue-700 font-medium leading-relaxed">
+                  <h4 className="text-sm font-bold text-blue-900 dark:text-blue-300">Format Instructions</h4>
+                  <p className="text-xs text-blue-700 dark:text-blue-400 font-medium leading-relaxed">
                     Upload CSV or Microsoft Excel spreadsheets. The validation parser requires columns named exactly:
-                    <strong className="underline decoration-blue-300 mx-1">FirstName</strong>,
-                    <strong className="underline decoration-blue-300 mx-1">Phone</strong>, and
-                    <strong className="underline decoration-blue-300 mx-1">Notes</strong>.
+                    <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">FirstName</strong>,
+                    <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">Phone</strong>, and
+                    <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">Notes</strong>.
                   </p>
-                  <p className="text-xs text-blue-800 font-bold pt-1">
+                  <p className="text-xs text-blue-800 dark:text-blue-300 font-bold pt-1">
                     System Configuration Status: {agents.length} active agents.
                   </p>
                 </div>
@@ -889,8 +893,8 @@ export default function AdminDashboard() {
 
               <form onSubmit={handleFileUpload} className="space-y-6 max-w-xl">
                 <div className="space-y-2">
-                  <label className="block text-sm font-bold text-gray-700">Select task file</label>
-                  <div className="border-2 border-dashed border-gray-300 rounded-2xl p-6 hover:border-blue-500 transition-colors bg-gray-50/20 text-center relative cursor-pointer">
+                  <label className="block text-sm font-bold text-gray-700 dark:text-gray-300">Select task file</label>
+                  <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-6 hover:border-blue-500 dark:hover:border-blue-400 transition-colors bg-gray-50/20 dark:bg-gray-900/10 text-center relative cursor-pointer">
                     <input
                       id="file-upload"
                       type="file"
@@ -899,13 +903,13 @@ export default function AdminDashboard() {
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       required
                     />
-                    <svg className="h-10 w-10 text-gray-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="h-10 w-10 text-gray-400 dark:text-gray-500 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                     </svg>
-                    <span className="text-sm font-bold text-gray-700 block">
+                    <span className="text-sm font-bold text-gray-700 dark:text-gray-300 block">
                       {uploadedFile ? uploadedFile.name : "Click or drag file to upload"}
                     </span>
-                    <span className="text-xs text-gray-400 font-semibold block mt-1">
+                    <span className="text-xs text-gray-400 dark:text-gray-550 block mt-1">
                       {uploadedFile ? `${(uploadedFile.size / 1024).toFixed(1)} KB` : "CSV, XLSX, XLS files up to 10MB"}
                     </span>
                   </div>
@@ -913,11 +917,11 @@ export default function AdminDashboard() {
 
                 {uploadProgress > 0 && (
                   <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-bold text-gray-600">
+                    <div className="flex justify-between text-xs font-bold text-gray-600 dark:text-gray-400">
                       <span>Uploading Content</span>
                       <span>{uploadProgress}%</span>
                     </div>
-                    <div className="w-full bg-gray-100 rounded-full h-2">
+                    <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
                       <div
                         className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                         style={{ width: `${uploadProgress}%` }}
@@ -929,7 +933,7 @@ export default function AdminDashboard() {
                 <button
                   type="submit"
                   disabled={loading || agents.length === 0}
-                  className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed font-bold text-sm shadow-sm transition-all duration-200 flex items-center justify-center"
+                  className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:bg-gray-200 dark:disabled:bg-gray-800 disabled:text-gray-400 dark:disabled:text-gray-600 disabled:cursor-not-allowed font-bold text-sm shadow-sm transition-all duration-200 flex items-center justify-center cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -960,59 +964,59 @@ export default function AdminDashboard() {
               description="Historical compilation of uploaded task distributions."
             >
               <div className="overflow-x-auto -mx-6">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50/50">
+                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                  <thead className="bg-gray-50/50 dark:bg-gray-800/30">
                     <tr>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Upload Date
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         File Name
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Distributed Records
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Assigned Agents
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Uploader
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Status
                       </th>
-                      <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-100">
+                  <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800/50">
                     {Array.isArray(distributions) && distributions.length > 0 ? (
                       distributions.map((distribution) => (
-                        <tr key={distribution._id} className="hover:bg-gray-50/40 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-semibold">
+                        <tr key={distribution._id} className="hover:bg-gray-50/40 dark:hover:bg-gray-800/20 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-semibold">
                             {new Date(distribution.createdAt).toLocaleDateString()}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 truncate max-w-xs">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white truncate max-w-xs">
                             {distribution.fileName}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold text-center">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold text-center">
                             {distribution.totalRecords}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold text-center">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold text-center">
                             {distribution.agents?.length || 0}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-semibold">
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-semibold">
                             {distribution.uploadedBy?.name || "System"}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span
                               className={`inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full border ${
                                 distribution.status === "completed"
-                                  ? "bg-green-50 text-green-700 border-green-100"
+                                  ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
                                   : distribution.status === "processing"
-                                  ? "bg-yellow-50 text-yellow-700 border-yellow-100"
-                                  : "bg-red-50 text-red-700 border-red-100"
+                                  ? "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-400 border-yellow-100 dark:border-yellow-900/30"
+                                  : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
                               }`}
                             >
                               {distribution.status}
@@ -1021,13 +1025,13 @@ export default function AdminDashboard() {
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold">
                             <button
                               onClick={() => viewDistribution(distribution._id)}
-                              className="text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-blue-100 mr-2"
+                              className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/50 dark:hover:bg-blue-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30 mr-2"
                             >
                               View details
                             </button>
                             <button
                               onClick={() => deleteDistribution(distribution._id)}
-                              className="text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100"
+                              className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/50 dark:hover:bg-red-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
                             >
                               Delete
                             </button>
@@ -1036,7 +1040,7 @@ export default function AdminDashboard() {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="7" className="px-6 py-10 text-center text-sm text-gray-400 font-medium">
+                        <td colSpan="7" className="px-6 py-10 text-center text-sm text-gray-400 dark:text-gray-500 font-medium">
                           {loading ? "Syncing data records..." : "No task allocations distributed yet."}
                         </td>
                       </tr>
