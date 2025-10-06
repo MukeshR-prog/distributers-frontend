@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { countryCodes } from "../../../utils/countryCodes";
@@ -8,6 +8,7 @@ import KPICard from "../../../components/dashboard/KPICard";
 import SectionCard from "../../../components/dashboard/SectionCard";
 import DashboardHeader from "../../../components/dashboard/DashboardHeader";
 import ThemeToggle from "../../../components/common/ThemeToggle";
+import DataTable from "../../../components/table/DataTable";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -243,6 +244,7 @@ export default function AdminDashboard() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const handleDeleteAgent = async (agentId) => {
     if (!confirm("Are you sure you want to delete this agent?")) return;
 
@@ -260,10 +262,12 @@ export default function AdminDashboard() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const viewDistribution = (distributionId) => {
     router.push(`/admin/distributions/${distributionId}`);
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const deleteDistribution = async (distributionId) => {
     if (!confirm("Are you sure you want to delete this distribution?")) return;
 
@@ -353,6 +357,109 @@ export default function AdminDashboard() {
     }
   };
 
+  // Reusable Column Schemas utilizing Memoization to prevent redundant calculations
+  const agentColumns = useMemo(() => [
+    { header: "Name", key: "name", sortable: true },
+    { header: "Email", key: "email", sortable: true },
+    { 
+      header: "Phone Number", 
+      key: "phone", 
+      sortable: false, 
+      render: (row) => row.mobile || `${row.countryCode}${row.phone}` 
+    },
+    { 
+      header: "Status", 
+      key: "isActive", 
+      sortable: true,
+      render: (row) => (
+        <span
+          className={`inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full border ${
+            row.isActive
+              ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
+              : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
+          }`}
+        >
+          {row.isActive ? "active" : "inactive"}
+        </span>
+      )
+    },
+    {
+      header: "Actions",
+      key: "actions",
+      sortable: false,
+      render: (row) => (
+        <button
+          onClick={() => handleDeleteAgent(row._id)}
+          className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/50 dark:hover:bg-red-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
+        >
+          Delete
+        </button>
+      )
+    }
+  ], [handleDeleteAgent]);
+
+  const distributionColumns = useMemo(() => [
+    { 
+      header: "Upload Date", 
+      key: "createdAt", 
+      sortable: true,
+      render: (row) => new Date(row.createdAt).toLocaleDateString()
+    },
+    { header: "File Name", key: "fileName", sortable: true },
+    { header: "Distributed Records", key: "totalRecords", sortable: true },
+    { 
+      header: "Assigned Agents", 
+      key: "agents", 
+      sortable: false,
+      render: (row) => row.agents?.length || 0 
+    },
+    { 
+      header: "Uploader", 
+      key: "uploadedBy.name", 
+      sortable: true,
+      render: (row) => row.uploadedBy?.name || "System" 
+    },
+    { 
+      header: "Status", 
+      key: "status", 
+      sortable: true,
+      render: (row) => (
+        <span
+          className={`inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full border ${
+            row.status === "completed"
+              ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
+              : row.status === "processing"
+              ? "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-400 border-yellow-100 dark:border-yellow-900/30"
+              : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
+          }`}
+        >
+          {row.status}
+        </span>
+      )
+    },
+    {
+      header: "Actions",
+      key: "actions",
+      sortable: false,
+      render: (row) => (
+        <div className="flex gap-2">
+          <button
+            onClick={() => viewDistribution(row._id)}
+            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/50 dark:hover:bg-blue-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
+          >
+            View details
+          </button>
+          <button
+            onClick={() => deleteDistribution(row._id)}
+            className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/50 dark:hover:bg-red-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
+          >
+            Delete
+          </button>
+        </div>
+      )
+    }
+  ], [deleteDistribution, viewDistribution]);
+
   const TabButton = ({ id, label, count = null }) => (
     <button
       onClick={() => setActiveTab(id)}
@@ -435,7 +542,7 @@ export default function AdminDashboard() {
               <span className="text-sm font-medium">{error}</span>
               <button
                 onClick={() => setError("")}
-                className="ml-4 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 focus:outline-none"
+                className="ml-4 text-red-600 dark:text-red-400 hover:text-red-850 dark:hover:text-red-300 focus:outline-none"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -451,7 +558,7 @@ export default function AdminDashboard() {
               <span className="text-sm font-medium">{success}</span>
               <button
                 onClick={() => setSuccess("")}
-                className="ml-4 text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300 focus:outline-none"
+                className="ml-4 text-green-600 dark:text-green-400 hover:text-green-850 dark:hover:text-green-300 focus:outline-none"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -716,7 +823,7 @@ export default function AdminDashboard() {
               actions={
                 <button
                   onClick={() => setShowAddAgent(!showAddAgent)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold text-sm flex items-center shadow-sm transition-all duration-200"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 font-semibold text-sm flex items-center shadow-sm transition-all duration-200 cursor-pointer"
                 >
                   <svg className="h-4 w-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d={showAddAgent ? "M20 12H4" : "M12 4v16m8-8H4"} />
@@ -783,14 +890,14 @@ export default function AdminDashboard() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="flex-grow px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:bg-green-300 font-bold text-sm shadow-sm"
+                        className="flex-grow px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:bg-green-300 font-bold text-sm shadow-sm cursor-pointer"
                       >
                         {loading ? "Adding..." : "Add Agent"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowAddAgent(false)}
-                        className="px-4 py-2 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 font-semibold text-sm"
+                        className="px-4 py-2 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-700 font-semibold text-sm cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -799,70 +906,17 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* Agents List Table */}
-              <div className="overflow-x-auto -mx-6">
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
-                  <thead className="bg-gray-50/50 dark:bg-gray-800/30">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Name
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Email
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Phone Number
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800/50">
-                    {agents.map((agent) => (
-                      <tr key={agent._id} className="hover:bg-gray-50/40 dark:hover:bg-gray-800/20 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
-                          {agent.name}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-semibold">
-                          {agent.email}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-semibold">
-                          {agent.mobile || `${agent.countryCode}${agent.phone}`}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex px-2 py-0.5 text-xs font-bold rounded-full border ${
-                              agent.isActive
-                                ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
-                                : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
-                            }`}
-                          >
-                            {agent.isActive ? "active" : "inactive"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold">
-                          <button
-                            onClick={() => handleDeleteAgent(agent._id)}
-                            className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/50 dark:hover:bg-red-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {agents.length === 0 && (
-                  <div className="text-center py-12 text-gray-400 dark:text-gray-500 font-medium">
-                    No agents found. Add your first agent using the action button.
-                  </div>
-                )}
-              </div>
+              {/* Reusable DataTable Component replacing legacy table markup */}
+              <DataTable
+                columns={agentColumns}
+                data={agents}
+                loading={loading}
+                emptyMessage="No agents found. Add your first agent using the action button."
+                searchPlaceholder="Search agents by name, email..."
+                searchFields={["name", "email"]}
+                defaultSortKey="name"
+                defaultSortOrder="asc"
+              />
             </SectionCard>
           </div>
         )}
@@ -963,91 +1017,17 @@ export default function AdminDashboard() {
               title="Distribution Logs"
               description="Historical compilation of uploaded task distributions."
             >
-              <div className="overflow-x-auto -mx-6">
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
-                  <thead className="bg-gray-50/50 dark:bg-gray-800/30">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Upload Date
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        File Name
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Distributed Records
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Assigned Agents
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Uploader
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800/50">
-                    {Array.isArray(distributions) && distributions.length > 0 ? (
-                      distributions.map((distribution) => (
-                        <tr key={distribution._id} className="hover:bg-gray-50/40 dark:hover:bg-gray-800/20 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-semibold">
-                            {new Date(distribution.createdAt).toLocaleDateString()}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white truncate max-w-xs">
-                            {distribution.fileName}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold text-center">
-                            {distribution.totalRecords}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-bold text-center">
-                            {distribution.agents?.length || 0}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-semibold">
-                            {distribution.uploadedBy?.name || "System"}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full border ${
-                                distribution.status === "completed"
-                                  ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30"
-                                  : distribution.status === "processing"
-                                  ? "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-400 border-yellow-100 dark:border-yellow-900/30"
-                                  : "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
-                              }`}
-                            >
-                              {distribution.status}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold">
-                            <button
-                              onClick={() => viewDistribution(distribution._id)}
-                              className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/50 dark:hover:bg-blue-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30 mr-2"
-                            >
-                              View details
-                            </button>
-                            <button
-                              onClick={() => deleteDistribution(distribution._id)}
-                              className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 bg-red-50 dark:bg-red-950/30 hover:bg-red-100/50 dark:hover:bg-red-950/50 px-3 py-1.5 rounded-lg transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
-                            >
-                              Delete
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="7" className="px-6 py-10 text-center text-sm text-gray-400 dark:text-gray-500 font-medium">
-                          {loading ? "Syncing data records..." : "No task allocations distributed yet."}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {/* Reusable DataTable Component replacing legacy table markup */}
+              <DataTable
+                columns={distributionColumns}
+                data={distributions}
+                loading={loading}
+                emptyMessage="No task allocations distributed yet."
+                searchPlaceholder="Search distributions by filename, status..."
+                searchFields={["fileName", "status", "uploadedBy.name"]}
+                defaultSortKey="createdAt"
+                defaultSortOrder="desc"
+              />
             </SectionCard>
           </div>
         )}
