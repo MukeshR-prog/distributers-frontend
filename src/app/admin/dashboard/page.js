@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useMemo, Suspense } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import axios from "axios";
 import { countryCodes } from "../../../utils/countryCodes";
 import KPICard from "../../../components/dashboard/KPICard";
@@ -9,10 +9,16 @@ import SectionCard from "../../../components/dashboard/SectionCard";
 import DashboardHeader from "../../../components/dashboard/DashboardHeader";
 import ThemeToggle from "../../../components/common/ThemeToggle";
 import DataTable from "../../../components/table/DataTable";
+import FilterBar from "../../../components/table/FilterBar";
+import ActiveFilterChips from "../../../components/table/ActiveFilterChips";
+import SavedFilterPresets from "../../../components/table/SavedFilterPresets";
 
-export default function AdminDashboard() {
+function AdminDashboardContent() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState("overview");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "overview");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -47,8 +53,87 @@ export default function AdminDashboard() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [distributions, setDistributions] = useState([]);
 
+  // URL state queries & local filters
+  const [agentFilters, setAgentFilters] = useState({
+    status: searchParams.get("agent_status") || "",
+    search: searchParams.get("agent_search") || "",
+  });
+
+  const [distributionFilters, setDistributionFilters] = useState({
+    status: searchParams.get("dist_status") || "",
+    agentId: searchParams.get("dist_agentId") || "",
+    from: searchParams.get("dist_from") || "",
+    to: searchParams.get("dist_to") || "",
+    search: searchParams.get("dist_search") || "",
+  });
+
+  const syncFiltersToURL = (tab, filters, nextTab = null) => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", nextTab || activeTab);
+
+    if (tab === "agents") {
+      if (filters.status) params.set("agent_status", filters.status); else params.delete("agent_status");
+      if (filters.search) params.set("agent_search", filters.search); else params.delete("agent_search");
+    } else if (tab === "distributions") {
+      if (filters.status) params.set("dist_status", filters.status); else params.delete("dist_status");
+      if (filters.agentId) params.set("dist_agentId", filters.agentId); else params.delete("dist_agentId");
+      if (filters.from) params.set("dist_from", filters.from); else params.delete("dist_from");
+      if (filters.to) params.set("dist_to", filters.to); else params.delete("dist_to");
+      if (filters.search) params.set("dist_search", filters.search); else params.delete("dist_search");
+    }
+
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  // Synchronize state with URL parameters (for sharing and back/forward browser navigation)
   useEffect(() => {
-    // Check authentication
+    const tabParam = searchParams.get("tab") || "overview";
+    if (tabParam !== activeTab) {
+      setActiveTab(tabParam);
+    }
+
+    const dist_status = searchParams.get("dist_status") || "";
+    const dist_agentId = searchParams.get("dist_agentId") || "";
+    const dist_from = searchParams.get("dist_from") || "";
+    const dist_to = searchParams.get("dist_to") || "";
+    const dist_search = searchParams.get("dist_search") || "";
+
+    setDistributionFilters((prev) => {
+      if (
+        prev.status !== dist_status ||
+        prev.agentId !== dist_agentId ||
+        prev.from !== dist_from ||
+        prev.to !== dist_to ||
+        prev.search !== dist_search
+      ) {
+        return {
+          status: dist_status,
+          agentId: dist_agentId,
+          from: dist_from,
+          to: dist_to,
+          search: dist_search,
+        };
+      }
+      return prev;
+    });
+
+    const agent_status = searchParams.get("agent_status") || "";
+    const agent_search = searchParams.get("agent_search") || "";
+
+    setAgentFilters((prev) => {
+      if (prev.status !== agent_status || prev.search !== agent_search) {
+        return {
+          status: agent_status,
+          search: agent_search,
+        };
+      }
+      return prev;
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  useEffect(() => {
+    // Check authentication and load stats
     const token = localStorage.getItem("token");
     const user = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -57,18 +142,35 @@ export default function AdminDashboard() {
       return;
     }
 
-    // Set authorization header
     axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-
-    // Load initial data
-    loadAgents();
-    loadDistributions();
     loadDashboardStats();
   }, [router]);
 
-  const loadAgents = async () => {
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadAgents(agentFilters);
+    }
+  }, [agentFilters]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadDistributions(distributionFilters);
+    }
+  }, [distributionFilters]);
+
+  const loadAgents = async (filters = {}) => {
     try {
-      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/agents`);
+      const params = new URLSearchParams();
+      if (filters.status) params.append("status", filters.status);
+      if (filters.search) params.append("search", filters.search);
+
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/agents?${params.toString()}`
+      );
       if (response.data.success) {
         setAgents(response.data.agents);
       }
@@ -77,12 +179,20 @@ export default function AdminDashboard() {
     }
   };
 
-  const loadDistributions = async () => {
+  const loadDistributions = async (filters = {}) => {
     setLoading(true);
     try {
       const token = localStorage.getItem("token");
+      const params = new URLSearchParams();
+      if (filters.status) params.append("status", filters.status);
+      if (filters.agentId) params.append("agentId", filters.agentId);
+      if (filters.from) params.append("from", filters.from);
+      if (filters.to) params.append("to", filters.to);
+      if (filters.search) params.append("search", filters.search);
+      params.append("limit", "100");
+
       const response = await axios.get(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/distributions`,
+        `${process.env.NEXT_PUBLIC_API_URL}/api/distributions?${params.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -234,7 +344,7 @@ export default function AdminDashboard() {
           password: "",
         });
         setShowAddAgent(false);
-        loadAgents();
+        loadAgents(agentFilters);
         loadDashboardStats();
       }
     } catch (error) {
@@ -254,7 +364,7 @@ export default function AdminDashboard() {
       );
       if (response.data.success) {
         setSuccess("Agent deleted successfully!");
-        loadAgents();
+        loadAgents(agentFilters);
         loadDashboardStats();
       }
     } catch (error) {
@@ -284,7 +394,7 @@ export default function AdminDashboard() {
 
       if (response.data.success) {
         setSuccess("Distribution deleted successfully");
-        loadDistributions();
+        loadDistributions(distributionFilters);
         loadDashboardStats();
       }
     } catch (error) {
@@ -338,7 +448,7 @@ export default function AdminDashboard() {
         );
         setUploadedFile(null);
         setUploadProgress(0);
-        loadDistributions();
+        loadDistributions(distributionFilters);
         loadDashboardStats();
 
         const fileInput = document.getElementById("file-upload");
@@ -462,7 +572,12 @@ export default function AdminDashboard() {
 
   const TabButton = ({ id, label, count = null }) => (
     <button
-      onClick={() => setActiveTab(id)}
+      onClick={() => {
+        setActiveTab(id);
+        const params = new URLSearchParams(window.location.search);
+        params.set("tab", id);
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      }}
       className={`px-5 py-2.5 font-semibold text-sm rounded-xl transition-all duration-200 border ${
         activeTab === id
           ? "bg-blue-600 text-white shadow-md shadow-blue-500/15 border-blue-600"
@@ -906,14 +1021,47 @@ export default function AdminDashboard() {
                 </div>
               )}
 
+              {/* Advanced Filtering, Chips, and Saved Presets for Agents */}
+              <div className="mt-4 mb-6 space-y-4">
+                <FilterBar
+                  type="agent"
+                  filters={agentFilters}
+                  onChange={(newFilters) => {
+                    setAgentFilters(newFilters);
+                    syncFiltersToURL("agents", newFilters);
+                  }}
+                />
+                <ActiveFilterChips
+                  filters={agentFilters}
+                  onRemove={(key) => {
+                    const newFilters = { ...agentFilters, [key]: "" };
+                    setAgentFilters(newFilters);
+                    syncFiltersToURL("agents", newFilters);
+                  }}
+                  onClearAll={() => {
+                    const newFilters = { status: "", search: "" };
+                    setAgentFilters(newFilters);
+                    syncFiltersToURL("agents", newFilters);
+                  }}
+                />
+                <SavedFilterPresets
+                  type="agent"
+                  currentFilters={agentFilters}
+                  onSelect={(presetFilters) => {
+                    const newFilters = { ...agentFilters, ...presetFilters };
+                    setAgentFilters(newFilters);
+                    syncFiltersToURL("agents", newFilters);
+                  }}
+                />
+              </div>
+
               {/* Reusable DataTable Component replacing legacy table markup */}
               <DataTable
                 columns={agentColumns}
                 data={agents}
                 loading={loading}
                 emptyMessage="No agents found. Add your first agent using the action button."
-                searchPlaceholder="Search agents by name, email..."
-                searchFields={["name", "email"]}
+                showSearch={false}
                 defaultSortKey="name"
                 defaultSortOrder="asc"
               />
@@ -1017,14 +1165,49 @@ export default function AdminDashboard() {
               title="Distribution Logs"
               description="Historical compilation of uploaded task distributions."
             >
+              {/* Advanced Filtering, Chips, and Saved Presets for Distributions */}
+              <div className="mt-4 mb-6 space-y-4">
+                <FilterBar
+                  type="distribution"
+                  filters={distributionFilters}
+                  onChange={(newFilters) => {
+                    setDistributionFilters(newFilters);
+                    syncFiltersToURL("distributions", newFilters);
+                  }}
+                  agents={agents}
+                />
+                <ActiveFilterChips
+                  filters={distributionFilters}
+                  onRemove={(key) => {
+                    const newFilters = { ...distributionFilters, [key]: "" };
+                    setDistributionFilters(newFilters);
+                    syncFiltersToURL("distributions", newFilters);
+                  }}
+                  onClearAll={() => {
+                    const newFilters = { status: "", agentId: "", from: "", to: "", search: "" };
+                    setDistributionFilters(newFilters);
+                    syncFiltersToURL("distributions", newFilters);
+                  }}
+                  agents={agents}
+                />
+                <SavedFilterPresets
+                  type="distribution"
+                  currentFilters={distributionFilters}
+                  onSelect={(presetFilters) => {
+                    const newFilters = { ...distributionFilters, ...presetFilters };
+                    setDistributionFilters(newFilters);
+                    syncFiltersToURL("distributions", newFilters);
+                  }}
+                />
+              </div>
+
               {/* Reusable DataTable Component replacing legacy table markup */}
               <DataTable
                 columns={distributionColumns}
                 data={distributions}
                 loading={loading}
                 emptyMessage="No task allocations distributed yet."
-                searchPlaceholder="Search distributions by filename, status..."
-                searchFields={["fileName", "status", "uploadedBy.name"]}
+                showSearch={false}
                 defaultSortKey="createdAt"
                 defaultSortOrder="desc"
               />
@@ -1033,5 +1216,17 @@ export default function AdminDashboard() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function AdminDashboard() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    }>
+      <AdminDashboardContent />
+    </Suspense>
   );
 }

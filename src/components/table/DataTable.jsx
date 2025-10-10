@@ -15,6 +15,7 @@ const DataTable = ({
   defaultSortKey = "",
   defaultSortOrder = "asc",
   actions = null,
+  showSearch = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -104,10 +105,16 @@ const DataTable = ({
   return (
     <div className="space-y-4">
       {/* Search and Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <TableSearch value={searchTerm} onSearch={handleSearch} placeholder={searchPlaceholder} />
-        {actions && <div className="flex items-center gap-2 self-start sm:self-auto">{actions}</div>}
-      </div>
+      {(showSearch || actions) && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          {showSearch ? (
+            <TableSearch value={searchTerm} onSearch={handleSearch} placeholder={searchPlaceholder} />
+          ) : (
+            <div />
+          )}
+          {actions && <div className="flex items-center gap-2 self-start sm:self-auto">{actions}</div>}
+        </div>
+      )}
 
       {/* Main Table Wrapper */}
       <div className="border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden bg-white dark:bg-gray-900 shadow-sm">
