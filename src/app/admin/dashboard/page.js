@@ -12,6 +12,20 @@ import DataTable from "../../../components/table/DataTable";
 import FilterBar from "../../../components/table/FilterBar";
 import ActiveFilterChips from "../../../components/table/ActiveFilterChips";
 import SavedFilterPresets from "../../../components/table/SavedFilterPresets";
+import dynamic from "next/dynamic";
+import PerformanceCard from "../../../components/analytics/PerformanceCard";
+import LeaderboardTable from "../../../components/analytics/LeaderboardTable";
+import AnalyticsFilters from "../../../components/analytics/AnalyticsFilters";
+
+const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
+  ssr: false,
+  loading: () => (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-pulse">
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 h-96"></div>
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 h-96"></div>
+    </div>
+  ),
+});
 
 function AdminDashboardContent() {
   const router = useRouter();
@@ -67,6 +81,21 @@ function AdminDashboardContent() {
     search: searchParams.get("dist_search") || "",
   });
 
+  const [analyticsData, setAnalyticsData] = useState({
+    topPerformers: [],
+    completionMetrics: {},
+    averageCompletionRate: 0,
+    activeAgents: 0,
+    totalTasksCompleted: 0,
+  });
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+
+  const [analyticsFilters, setAnalyticsFilters] = useState({
+    period: searchParams.get("an_period") || "30d",
+    fromDate: searchParams.get("an_from") || "",
+    toDate: searchParams.get("an_to") || "",
+  });
+
   const syncFiltersToURL = (tab, filters, nextTab = null) => {
     const params = new URLSearchParams(window.location.search);
     params.set("tab", nextTab || activeTab);
@@ -80,6 +109,10 @@ function AdminDashboardContent() {
       if (filters.from) params.set("dist_from", filters.from); else params.delete("dist_from");
       if (filters.to) params.set("dist_to", filters.to); else params.delete("dist_to");
       if (filters.search) params.set("dist_search", filters.search); else params.delete("dist_search");
+    } else if (tab === "analytics") {
+      if (filters.period) params.set("an_period", filters.period); else params.delete("an_period");
+      if (filters.fromDate) params.set("an_from", filters.fromDate); else params.delete("an_from");
+      if (filters.toDate) params.set("an_to", filters.toDate); else params.delete("an_to");
     }
 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -129,6 +162,25 @@ function AdminDashboardContent() {
       }
       return prev;
     });
+
+    const an_period = searchParams.get("an_period") || "30d";
+    const an_from = searchParams.get("an_from") || "";
+    const an_to = searchParams.get("an_to") || "";
+
+    setAnalyticsFilters((prev) => {
+      if (
+        prev.period !== an_period ||
+        prev.fromDate !== an_from ||
+        prev.toDate !== an_to
+      ) {
+        return {
+          period: an_period,
+          fromDate: an_from,
+          toDate: an_to,
+        };
+      }
+      return prev;
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -161,6 +213,14 @@ function AdminDashboardContent() {
       loadDistributions(distributionFilters);
     }
   }, [distributionFilters]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadAnalyticsData(analyticsFilters);
+    }
+  }, [analyticsFilters]);
 
   const loadAgents = async (filters = {}) => {
     try {
@@ -231,6 +291,55 @@ function AdminDashboardContent() {
       setDistributions([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAnalyticsData = async (filters) => {
+    setAnalyticsLoading(true);
+    try {
+      const token = localStorage.getItem("token");
+      const params = new URLSearchParams();
+      
+      let fromStr = filters.fromDate;
+      let toStr = filters.toDate;
+      
+      if (filters.period === "7d") {
+        const d = new Date();
+        d.setDate(d.getDate() - 7);
+        fromStr = d.toISOString().split("T")[0];
+        toStr = new Date().toISOString().split("T")[0];
+      } else if (filters.period === "30d") {
+        const d = new Date();
+        d.setDate(d.getDate() - 30);
+        fromStr = d.toISOString().split("T")[0];
+        toStr = new Date().toISOString().split("T")[0];
+      }
+
+      if (fromStr) params.append("from", fromStr);
+      if (toStr) params.append("to", toStr);
+
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/analytics/agents?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        setAnalyticsData({
+          topPerformers: response.data.topPerformers || [],
+          completionMetrics: response.data.completionMetrics || {},
+          averageCompletionRate: response.data.averageCompletionRate || 0,
+          activeAgents: response.data.activeAgents || 0,
+          totalTasksCompleted: response.data.totalTasksCompleted || 0,
+        });
+      }
+    } catch (error) {
+      console.error("Error loading analytics data:", error);
+    } finally {
+      setAnalyticsLoading(false);
     }
   };
 
@@ -692,7 +801,9 @@ function AdminDashboardContent() {
               ? "Agent Management"
               : activeTab === "upload"
               ? "Upload & Distribute"
-              : "Distribution History"
+              : activeTab === "distributions"
+              ? "Distribution History"
+              : "Agent Performance Analytics"
           }
           subtitle={
             activeTab === "overview"
@@ -701,7 +812,9 @@ function AdminDashboardContent() {
               ? "Register, monitor, edit, and delete task agents participating in the system."
               : activeTab === "upload"
               ? "Import task files in Excel/CSV formats and automatically partition allocations to active agents."
-              : "Access paginated summaries of past distributed workloads."
+              : activeTab === "distributions"
+              ? "Access paginated summaries of past distributed workloads."
+              : "Analyze agent productivity, task completion rates, workload metrics, and leaderboard rankings."
           }
         />
 
@@ -711,6 +824,7 @@ function AdminDashboardContent() {
           <TabButton id="agents" label="Agents" count={agents.length} />
           <TabButton id="upload" label="Upload & Distribute" />
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
+          <TabButton id="analytics" label="Analytics" />
         </div>
 
         {/* Tab Content Components */}
@@ -1211,6 +1325,91 @@ function AdminDashboardContent() {
                 defaultSortKey="createdAt"
                 defaultSortOrder="desc"
               />
+            </SectionCard>
+          </div>
+        )}
+
+        {activeTab === "analytics" && (
+          <div className="space-y-8 animate-in fade-in duration-300">
+            {/* Analytics Filters component */}
+            <AnalyticsFilters
+              period={analyticsFilters.period}
+              fromDate={analyticsFilters.fromDate}
+              toDate={analyticsFilters.toDate}
+              onChange={(newFilters) => {
+                setAnalyticsFilters(newFilters);
+                syncFiltersToURL("analytics", newFilters);
+              }}
+            />
+
+            {/* Analytics KPI Overview Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <PerformanceCard
+                title="Total Tasks Completed"
+                value={analyticsData.totalTasksCompleted}
+                icon={
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                }
+                trend="Completed workloads"
+                trendType="up"
+                loading={analyticsLoading}
+              />
+
+              <PerformanceCard
+                title="Active Agents"
+                value={analyticsData.activeAgents}
+                icon={
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                }
+                trend="Agents with status active"
+                trendType="neutral"
+                loading={analyticsLoading}
+              />
+
+              <PerformanceCard
+                title="Avg Completion Rate"
+                value={`${analyticsData.averageCompletionRate}%`}
+                icon={
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                  </svg>
+                }
+                trend="Overall success percentage"
+                trendType={analyticsData.averageCompletionRate >= 70 ? "up" : "neutral"}
+                loading={analyticsLoading}
+              />
+
+              <PerformanceCard
+                title="Pending Tasks"
+                value={analyticsData.completionMetrics?.pending || 0}
+                icon={
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                }
+                trend="Unfinished record queues"
+                trendType="neutral"
+                loading={analyticsLoading}
+              />
+            </div>
+
+            {/* Performance Charts (SVG visualizers) */}
+            <PerformanceChart
+              topPerformers={analyticsData.topPerformers}
+              completionMetrics={analyticsData.completionMetrics}
+              loading={analyticsLoading}
+            />
+
+            {/* Leaderboard Rankings Table */}
+            <SectionCard
+              title="Agent Performance Leaderboard"
+              description="Ranked overview of all active agents based on workload completion rate and capacity."
+            >
+              <LeaderboardTable data={analyticsData.topPerformers} loading={analyticsLoading} />
             </SectionCard>
           </div>
         )}
