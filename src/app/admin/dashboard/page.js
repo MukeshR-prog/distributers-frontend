@@ -16,6 +16,9 @@ import dynamic from "next/dynamic";
 import PerformanceCard from "../../../components/analytics/PerformanceCard";
 import LeaderboardTable from "../../../components/analytics/LeaderboardTable";
 import AnalyticsFilters from "../../../components/analytics/AnalyticsFilters";
+import ReportFilters from "../../../components/reports/ReportFilters";
+import ReportCard from "../../../components/reports/ReportCard";
+import ReportHistoryTable from "../../../components/reports/ReportHistoryTable";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -96,6 +99,20 @@ function AdminDashboardContent() {
     toDate: searchParams.get("an_to") || "",
   });
 
+  const [reports, setReports] = useState([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsFilters, setReportsFilters] = useState({
+    reportType: searchParams.get("rep_type") || "",
+    period: searchParams.get("rep_period") || "30d",
+    fromDate: searchParams.get("rep_from") || "",
+    toDate: searchParams.get("rep_to") || "",
+  });
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const [generateType, setGenerateType] = useState("analytics");
+  const [generatePeriod, setGeneratePeriod] = useState("30d");
+  const [generateFrom, setGenerateFrom] = useState("");
+  const [generateTo, setGenerateTo] = useState("");
+
   const syncFiltersToURL = (tab, filters, nextTab = null) => {
     const params = new URLSearchParams(window.location.search);
     params.set("tab", nextTab || activeTab);
@@ -113,6 +130,11 @@ function AdminDashboardContent() {
       if (filters.period) params.set("an_period", filters.period); else params.delete("an_period");
       if (filters.fromDate) params.set("an_from", filters.fromDate); else params.delete("an_from");
       if (filters.toDate) params.set("an_to", filters.toDate); else params.delete("an_to");
+    } else if (tab === "reports") {
+      if (filters.reportType) params.set("rep_type", filters.reportType); else params.delete("rep_type");
+      if (filters.period) params.set("rep_period", filters.period); else params.delete("rep_period");
+      if (filters.fromDate) params.set("rep_from", filters.fromDate); else params.delete("rep_from");
+      if (filters.toDate) params.set("rep_to", filters.toDate); else params.delete("rep_to");
     }
 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -181,6 +203,28 @@ function AdminDashboardContent() {
       }
       return prev;
     });
+
+    const rep_type = searchParams.get("rep_type") || "";
+    const rep_period = searchParams.get("rep_period") || "30d";
+    const rep_from = searchParams.get("rep_from") || "";
+    const rep_to = searchParams.get("rep_to") || "";
+
+    setReportsFilters((prev) => {
+      if (
+        prev.reportType !== rep_type ||
+        prev.period !== rep_period ||
+        prev.fromDate !== rep_from ||
+        prev.toDate !== rep_to
+      ) {
+        return {
+          reportType: rep_type,
+          period: rep_period,
+          fromDate: rep_from,
+          toDate: rep_to,
+        };
+      }
+      return prev;
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -221,6 +265,14 @@ function AdminDashboardContent() {
       loadAnalyticsData(analyticsFilters);
     }
   }, [analyticsFilters]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token && activeTab === "reports") {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadReportsHistory(reportsFilters);
+    }
+  }, [reportsFilters, activeTab]);
 
   const loadAgents = async (filters = {}) => {
     try {
@@ -342,6 +394,198 @@ function AdminDashboardContent() {
       setAnalyticsLoading(false);
     }
   };
+
+  const loadReportsHistory = async () => {
+    setReportsLoading(true);
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/reports`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        setReports(response.data.reports || []);
+      }
+    } catch (error) {
+      console.error("Error loading reports history:", error);
+      setError("Error loading reports history: " + (error.response?.data?.message || error.message));
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  const handleGenerateReport = async (e) => {
+    e.preventDefault();
+    setGeneratingReport(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const token = localStorage.getItem("token");
+      let fromStr = generateFrom;
+      let toStr = generateTo;
+
+      if (generatePeriod === "7d") {
+        const d = new Date();
+        d.setDate(d.getDate() - 7);
+        fromStr = d.toISOString().split("T")[0];
+        toStr = new Date().toISOString().split("T")[0];
+      } else if (generatePeriod === "30d") {
+        const d = new Date();
+        d.setDate(d.getDate() - 30);
+        fromStr = d.toISOString().split("T")[0];
+        toStr = new Date().toISOString().split("T")[0];
+      } else if (generatePeriod === "month") {
+        const start = new Date();
+        start.setDate(1);
+        fromStr = start.toISOString().split("T")[0];
+        toStr = new Date().toISOString().split("T")[0];
+      }
+
+      const params = new URLSearchParams();
+      params.append("type", generateType);
+      if (fromStr) params.append("from", fromStr);
+      if (toStr) params.append("to", toStr);
+
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/reports/generate?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        setSuccess("Report generated and saved to history successfully!");
+        setReports((prev) => [response.data.report, ...prev]);
+      }
+    } catch (error) {
+      console.error("Error generating report:", error);
+      setError("Error generating report: " + (error.response?.data?.message || error.message));
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
+  const downloadReportJSON = (report) => {
+    const payload = report.data || report;
+    const jsonContent = JSON.stringify(payload, null, 2);
+    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${payload.reportType}_report_${new Date(payload.generatedAt).getTime()}.json`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const downloadReportCSV = (report) => {
+    const payload = report.data || report;
+    const { reportType, generatedAt, dateRange, summaryMetrics, statusBreakdown, topPerformers } = payload;
+    
+    const rows = [];
+    
+    // Header
+    rows.push(["Report Type", reportType.toUpperCase()]);
+    rows.push(["Generated At", new Date(generatedAt).toLocaleString()]);
+    rows.push(["Date Range", `${dateRange?.from ? new Date(dateRange.from).toLocaleDateString() : "All Time"} - ${dateRange?.to ? new Date(dateRange.to).toLocaleDateString() : "All Time"}`]);
+    rows.push([]);
+    
+    // Summary Metrics
+    rows.push(["Summary Metrics"]);
+    rows.push(["Metric", "Value"]);
+    rows.push(["Total Tasks Completed", summaryMetrics?.totalTasksCompleted || 0]);
+    rows.push(["Active Agents", summaryMetrics?.activeAgents || 0]);
+    rows.push(["Avg Completion Rate", `${summaryMetrics?.averageCompletionRate || 0}%`]);
+    rows.push(["Avg Tasks per Agent", summaryMetrics?.averageTasksPerAgent || 0]);
+    rows.push([]);
+    
+    // Status Breakdown
+    rows.push(["Status Breakdown"]);
+    rows.push(["Status", "Count"]);
+    rows.push(["Completed", statusBreakdown?.completed || 0]);
+    rows.push(["Pending", statusBreakdown?.pending || 0]);
+    rows.push(["In Progress", statusBreakdown?.inProgress || 0]);
+    rows.push(["Failed", statusBreakdown?.failed || 0]);
+    rows.push(["Total", statusBreakdown?.total || 0]);
+    rows.push([]);
+    
+    // Leaderboard
+    if (topPerformers && topPerformers.length > 0) {
+      rows.push(["Agent Leaderboard"]);
+      rows.push(["Rank", "Agent Name", "Email", "Assigned Tasks", "Completed Tasks", "Pending Tasks", "In Progress Tasks", "Failed Tasks", "Completion Rate"]);
+      topPerformers.forEach((agent) => {
+        rows.push([
+          agent.rank,
+          agent.name,
+          agent.email,
+          agent.assignedTasks,
+          agent.completedTasks,
+          agent.pendingTasks,
+          agent.inProgressTasks,
+          agent.failedTasks,
+          `${agent.completionRate}%`
+        ]);
+      });
+    }
+    
+    const csvContent = rows.map(row => row.map(cell => {
+      const stringVal = cell === null || cell === undefined ? "" : String(cell);
+      return `"${stringVal.replace(/"/g, '""')}"`;
+    }).join(",")).join("\n");
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${reportType}_report_${new Date(generatedAt).getTime()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const filteredReports = useMemo(() => {
+    return reports.filter((report) => {
+      if (reportsFilters.reportType && report.reportType !== reportsFilters.reportType) {
+        return false;
+      }
+      
+      const genDate = new Date(report.generatedAt);
+      const now = new Date();
+      
+      if (reportsFilters.period === "7d") {
+        const d = new Date();
+        d.setDate(d.getDate() - 7);
+        if (genDate < d) return false;
+      } else if (reportsFilters.period === "30d") {
+        const d = new Date();
+        d.setDate(d.getDate() - 30);
+        if (genDate < d) return false;
+      } else if (reportsFilters.period === "month") {
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        if (genDate < startOfMonth) return false;
+      } else if (reportsFilters.period === "custom") {
+        if (reportsFilters.fromDate) {
+          const from = new Date(reportsFilters.fromDate);
+          from.setHours(0, 0, 0, 0);
+          if (genDate < from) return false;
+        }
+        if (reportsFilters.toDate) {
+          const to = new Date(reportsFilters.toDate);
+          to.setHours(23, 59, 59, 999);
+          if (genDate > to) return false;
+        }
+      }
+      return true;
+    });
+  }, [reports, reportsFilters]);
 
   const loadDashboardStats = async () => {
     try {
@@ -803,7 +1047,9 @@ function AdminDashboardContent() {
               ? "Upload & Distribute"
               : activeTab === "distributions"
               ? "Distribution History"
-              : "Agent Performance Analytics"
+              : activeTab === "analytics"
+              ? "Agent Performance Analytics"
+              : "Reports & Exports Dashboard"
           }
           subtitle={
             activeTab === "overview"
@@ -814,7 +1060,9 @@ function AdminDashboardContent() {
               ? "Import task files in Excel/CSV formats and automatically partition allocations to active agents."
               : activeTab === "distributions"
               ? "Access paginated summaries of past distributed workloads."
-              : "Analyze agent productivity, task completion rates, workload metrics, and leaderboard rankings."
+              : activeTab === "analytics"
+              ? "Analyze agent productivity, task completion rates, workload metrics, and leaderboard rankings."
+              : "Generate, download, and manage system performance reports."
           }
         />
 
@@ -825,6 +1073,7 @@ function AdminDashboardContent() {
           <TabButton id="upload" label="Upload & Distribute" />
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
           <TabButton id="analytics" label="Analytics" />
+          <TabButton id="reports" label="Reports" count={reports.length} />
         </div>
 
         {/* Tab Content Components */}
@@ -1411,6 +1660,153 @@ function AdminDashboardContent() {
             >
               <LeaderboardTable data={analyticsData.topPerformers} loading={analyticsLoading} />
             </SectionCard>
+          </div>
+        )}
+
+        {activeTab === "reports" && (
+          <div className="space-y-8 animate-in fade-in duration-300">
+            {/* Generate Report Control Panel */}
+            <SectionCard
+              title="Generate New Report"
+              description="Compile distribution database aggregates, active statuses, and agent capacities into an exportable document."
+            >
+              <form onSubmit={handleGenerateReport} className="grid grid-cols-1 md:grid-cols-4 gap-5 items-end">
+                {/* Select Report Type */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Report Type</label>
+                  <select
+                    value={generateType}
+                    onChange={(e) => setGenerateType(e.target.value)}
+                    className="text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl px-3.5 py-3 bg-gray-50/50 dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 text-gray-900 dark:text-white transition-all duration-200"
+                  >
+                    <option value="analytics">Analytics Summary</option>
+                    <option value="leaderboard">Performance Leaderboard</option>
+                    <option value="performance">Agent Performance Detail</option>
+                  </select>
+                </div>
+
+                {/* Select Preset Period */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Date Period</label>
+                  <select
+                    value={generatePeriod}
+                    onChange={(e) => {
+                      setGeneratePeriod(e.target.value);
+                      if (e.target.value !== "custom") {
+                        setGenerateFrom("");
+                        setGenerateTo("");
+                      }
+                    }}
+                    className="text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl px-3.5 py-3 bg-gray-50/50 dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 text-gray-900 dark:text-white transition-all duration-200"
+                  >
+                    <option value="7d">Last 7 Days</option>
+                    <option value="30d">Last 30 Days</option>
+                    <option value="month">Current Month</option>
+                    <option value="custom">Custom Date Range</option>
+                  </select>
+                </div>
+
+                {/* Custom Pickers */}
+                {generatePeriod === "custom" ? (
+                  <>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">From</label>
+                      <input
+                        type="date"
+                        value={generateFrom}
+                        onChange={(e) => setGenerateFrom(e.target.value)}
+                        className="text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 text-gray-900 dark:text-white transition-all duration-200"
+                        required
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">To</label>
+                      <input
+                        type="date"
+                        value={generateTo}
+                        onChange={(e) => setGenerateTo(e.target.value)}
+                        className="text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl px-3.5 py-2.5 bg-gray-50/50 dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 text-gray-900 dark:text-white transition-all duration-200"
+                        required
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="md:col-span-2" />
+                )}
+
+                {/* Action Button */}
+                <div className="md:col-span-4 flex justify-end mt-2">
+                  <button
+                    type="submit"
+                    disabled={generatingReport}
+                    className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {generatingReport ? (
+                      <>
+                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={4}></circle>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Compiling report...
+                      </>
+                    ) : (
+                      <>
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Generate Report
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </SectionCard>
+
+            {/* Reports List and Local History Section */}
+            <div className="space-y-6">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Report History Logs</h3>
+                <p className="text-xs text-gray-550 dark:text-gray-400 font-semibold">
+                  Access generated snapshot reports and download copies in CSV or JSON formats.
+                </p>
+              </div>
+
+              {/* History Search & Presets Filters Component */}
+              <ReportFilters
+                filters={reportsFilters}
+                onChange={(newFilters) => {
+                  setReportsFilters(newFilters);
+                  syncFiltersToURL("reports", newFilters);
+                }}
+              />
+
+              {/* Grid of Report Cards (recent reports up to 4 items for quick access) */}
+              {filteredReports.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-in fade-in duration-300">
+                  {filteredReports.slice(0, 4).map((rep) => (
+                    <ReportCard
+                      key={rep._id}
+                      report={rep}
+                      onDownloadJSON={downloadReportJSON}
+                      onDownloadCSV={downloadReportCSV}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Detailed Report History DataTable */}
+              <SectionCard
+                title="All Snapshot Records"
+                description="List of all generated summaries in database storage."
+              >
+                <ReportHistoryTable
+                  reports={filteredReports}
+                  loading={reportsLoading}
+                  onDownloadJSON={downloadReportJSON}
+                  onDownloadCSV={downloadReportCSV}
+                />
+              </SectionCard>
+            </div>
           </div>
         )}
       </div>
