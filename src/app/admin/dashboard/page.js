@@ -19,6 +19,10 @@ import AnalyticsFilters from "../../../components/analytics/AnalyticsFilters";
 import ReportFilters from "../../../components/reports/ReportFilters";
 import ReportCard from "../../../components/reports/ReportCard";
 import ReportHistoryTable from "../../../components/reports/ReportHistoryTable";
+import NotificationCenter from "../../../components/notifications/NotificationCenter";
+import ActivityTimeline from "../../../components/notifications/ActivityTimeline";
+import TablePagination from "../../../components/table/TablePagination";
+import { io } from "socket.io-client";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -113,6 +117,16 @@ function AdminDashboardContent() {
   const [generateFrom, setGenerateFrom] = useState("");
   const [generateTo, setGenerateTo] = useState("");
 
+  const [activities, setActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [lastViewedActivity, setLastViewedActivity] = useState(null);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [activityPage, setActivityPage] = useState(1);
+  const [activitySearch, setActivitySearch] = useState("");
+  const [activityTotal, setActivityTotal] = useState(0);
+  const [activityLimit, setActivityLimit] = useState(15);
+
   const syncFiltersToURL = (tab, filters, nextTab = null) => {
     const params = new URLSearchParams(window.location.search);
     params.set("tab", nextTab || activeTab);
@@ -135,6 +149,9 @@ function AdminDashboardContent() {
       if (filters.period) params.set("rep_period", filters.period); else params.delete("rep_period");
       if (filters.fromDate) params.set("rep_from", filters.fromDate); else params.delete("rep_from");
       if (filters.toDate) params.set("rep_to", filters.toDate); else params.delete("rep_to");
+    } else if (tab === "activity") {
+      if (filters.page) params.set("act_page", filters.page); else params.delete("act_page");
+      if (filters.search) params.set("act_search", filters.search); else params.delete("act_search");
     }
 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -225,6 +242,12 @@ function AdminDashboardContent() {
       }
       return prev;
     });
+
+    const act_page = parseInt(searchParams.get("act_page")) || 1;
+    const act_search = searchParams.get("act_search") || "";
+
+    if (act_page !== activityPage) setActivityPage(act_page);
+    if (act_search !== activitySearch) setActivitySearch(act_search);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -273,6 +296,38 @@ function AdminDashboardContent() {
       loadReportsHistory(reportsFilters);
     }
   }, [reportsFilters, activeTab]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    if (!token || user.role !== "admin") return;
+
+    const socket = io(process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000", {
+      auth: { token }
+    });
+
+    socket.emit("join", { userId: user._id || user.id, role: user.role });
+
+    socket.on("newUpdatedActivity", (populatedLog) => {
+      console.log("🔔 Socket activity log received:", populatedLog);
+      setActivities((prev) => [populatedLog, ...prev]);
+      
+      // We check if Notification panel is open. If closed, increment unread count.
+      setUnreadCount((count) => count + 1);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadActivities(activityPage, activitySearch);
+    }
+  }, [activityPage, activitySearch, activityLimit]);
 
   const loadAgents = async (filters = {}) => {
     try {
@@ -586,6 +641,65 @@ function AdminDashboardContent() {
       return true;
     });
   }, [reports, reportsFilters]);
+
+  const loadActivities = async (page = 1, search = "") => {
+    setActivitiesLoading(true);
+    try {
+      const token = localStorage.getItem("token");
+      const params = new URLSearchParams();
+      params.append("page", page.toString());
+      params.append("limit", activityLimit.toString());
+      if (search) params.append("search", search);
+
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/activity?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        const { logs, pagination } = response.data.data;
+        setActivities(logs || []);
+        setActivityTotal(pagination.total || 0);
+
+        const lastViewed = localStorage.getItem("lastViewedActivity");
+        setLastViewedActivity(lastViewed);
+        
+        if (lastViewed) {
+          const lastViewedDate = new Date(lastViewed);
+          const newUnreads = (logs || []).filter(
+            (log) => new Date(log.createdAt) > lastViewedDate
+          ).length;
+          setUnreadCount(newUnreads);
+        } else {
+          setUnreadCount((logs || []).length);
+        }
+      }
+    } catch (error) {
+      console.error("Error loading activity logs:", error);
+    } finally {
+      setActivitiesLoading(false);
+    }
+  };
+
+  const handleOpenNotifications = () => {
+    setShowNotifications(true);
+    const nowStr = new Date().toISOString();
+    localStorage.setItem("lastViewedActivity", nowStr);
+    setLastViewedActivity(nowStr);
+    setUnreadCount(0);
+  };
+
+  const handleMarkAllNotificationsRead = () => {
+    const nowStr = new Date().toISOString();
+    localStorage.setItem("lastViewedActivity", nowStr);
+    setLastViewedActivity(nowStr);
+    setUnreadCount(0);
+    setSuccess("All notifications marked as read!");
+  };
 
   const loadDashboardStats = async () => {
     try {
@@ -1038,6 +1152,8 @@ function AdminDashboardContent() {
 
         {/* Dashboard Title Header */}
         <DashboardHeader
+          unreadCount={unreadCount}
+          onNotificationClick={handleOpenNotifications}
           title={
             activeTab === "overview"
               ? "Dashboard Overview"
@@ -1049,7 +1165,9 @@ function AdminDashboardContent() {
               ? "Distribution History"
               : activeTab === "analytics"
               ? "Agent Performance Analytics"
-              : "Reports & Exports Dashboard"
+              : activeTab === "reports"
+              ? "Reports & Exports Dashboard"
+              : "System Activity Logs"
           }
           subtitle={
             activeTab === "overview"
@@ -1062,7 +1180,9 @@ function AdminDashboardContent() {
               ? "Access paginated summaries of past distributed workloads."
               : activeTab === "analytics"
               ? "Analyze agent productivity, task completion rates, workload metrics, and leaderboard rankings."
-              : "Generate, download, and manage system performance reports."
+              : activeTab === "reports"
+              ? "Generate, download, and manage system performance reports."
+              : "Track administrative updates, upload status changes, and system modifications."
           }
         />
 
@@ -1074,6 +1194,7 @@ function AdminDashboardContent() {
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
           <TabButton id="analytics" label="Analytics" />
           <TabButton id="reports" label="Reports" count={reports.length} />
+          <TabButton id="activity" label="Activity" />
         </div>
 
         {/* Tab Content Components */}
@@ -1809,7 +1930,78 @@ function AdminDashboardContent() {
             </div>
           </div>
         )}
+
+        {activeTab === "activity" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="relative flex-grow max-w-md">
+                <input
+                  type="text"
+                  placeholder="Search activity logs..."
+                  value={activitySearch}
+                  onChange={(e) => {
+                    setActivitySearch(e.target.value);
+                    setActivityPage(1);
+                    syncFiltersToURL("activity", { page: 1, search: e.target.value });
+                  }}
+                  className="w-full text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl pl-9 pr-4 py-3 bg-gray-50/50 dark:bg-gray-950 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 text-gray-900 dark:text-white transition-all duration-200"
+                />
+                <span className="absolute left-3.5 top-3.5 text-gray-400">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </span>
+              </div>
+              
+              <button
+                onClick={() => loadActivities(activityPage, activitySearch)}
+                className="px-4 py-2.5 bg-gray-150 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700/80 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-300 transition-all cursor-pointer flex items-center gap-1.5 self-end md:self-auto"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H18" />
+                </svg>
+                Refresh Log
+              </button>
+            </div>
+
+            <SectionCard
+              title="System Activity Timeline"
+              description="A chronological record of system modifications and administrative logs."
+            >
+              <ActivityTimeline logs={activities} loading={activitiesLoading} />
+              
+              {!activitiesLoading && activities.length > 0 && (
+                <div className="border-t border-gray-100 dark:border-gray-800/80 pt-5 mt-6">
+                  <TablePagination
+                    currentPage={activityPage}
+                    totalPages={Math.ceil(activityTotal / activityLimit)}
+                    onPageChange={(p) => {
+                      setActivityPage(p);
+                      syncFiltersToURL("activity", { page: p, search: activitySearch });
+                    }}
+                    pageSize={activityLimit}
+                    onPageSizeChange={(size) => {
+                      setActivityLimit(size);
+                      setActivityPage(1);
+                      syncFiltersToURL("activity", { page: 1, search: activitySearch });
+                    }}
+                    totalRecords={activityTotal}
+                  />
+                </div>
+              )}
+            </SectionCard>
+          </div>
+        )}
       </div>
+
+      <NotificationCenter
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        activities={activities.slice(0, 15)}
+        lastViewed={lastViewedActivity}
+        onMarkAllRead={handleMarkAllNotificationsRead}
+        loading={activitiesLoading}
+      />
     </div>
   );
 }
