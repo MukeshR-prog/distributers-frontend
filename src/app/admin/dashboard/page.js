@@ -23,6 +23,9 @@ import NotificationCenter from "../../../components/notifications/NotificationCe
 import ActivityTimeline from "../../../components/notifications/ActivityTimeline";
 import TablePagination from "../../../components/table/TablePagination";
 import { io } from "socket.io-client";
+import AuditFilters from "../../../components/audit/AuditFilters";
+import AuditHistoryTable from "../../../components/audit/AuditHistoryTable";
+import AuditDetailsDrawer from "../../../components/audit/AuditDetailsDrawer";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -127,6 +130,22 @@ function AdminDashboardContent() {
   const [activityTotal, setActivityTotal] = useState(0);
   const [activityLimit, setActivityLimit] = useState(15);
 
+  // Audit logs state
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditPage, setAuditPage] = useState(parseInt(searchParams.get("aud_page")) || 1);
+  const [auditLimit, setAuditLimit] = useState(15);
+  const [selectedAuditLog, setSelectedAuditLog] = useState(null);
+  const [isAuditDrawerOpen, setIsAuditDrawerOpen] = useState(false);
+  const [auditFilters, setAuditFilters] = useState({
+    actionType: searchParams.get("aud_action") || "",
+    entityType: searchParams.get("aud_entity") || "",
+    from: searchParams.get("aud_from") || "",
+    to: searchParams.get("aud_to") || "",
+    search: searchParams.get("aud_search") || "",
+  });
+
   const syncFiltersToURL = (tab, filters, nextTab = null) => {
     const params = new URLSearchParams(window.location.search);
     params.set("tab", nextTab || activeTab);
@@ -152,6 +171,13 @@ function AdminDashboardContent() {
     } else if (tab === "activity") {
       if (filters.page) params.set("act_page", filters.page); else params.delete("act_page");
       if (filters.search) params.set("act_search", filters.search); else params.delete("act_search");
+    } else if (tab === "audit") {
+      if (filters.actionType) params.set("aud_action", filters.actionType); else params.delete("aud_action");
+      if (filters.entityType) params.set("aud_entity", filters.entityType); else params.delete("aud_entity");
+      if (filters.from) params.set("aud_from", filters.from); else params.delete("aud_from");
+      if (filters.to) params.set("aud_to", filters.to); else params.delete("aud_to");
+      if (filters.search) params.set("aud_search", filters.search); else params.delete("aud_search");
+      if (filters.page) params.set("aud_page", filters.page); else params.delete("aud_page");
     }
 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -248,6 +274,34 @@ function AdminDashboardContent() {
 
     if (act_page !== activityPage) setActivityPage(act_page);
     if (act_search !== activitySearch) setActivitySearch(act_search);
+
+    const aud_action = searchParams.get("aud_action") || "";
+    const aud_entity = searchParams.get("aud_entity") || "";
+    const aud_from = searchParams.get("aud_from") || "";
+    const aud_to = searchParams.get("aud_to") || "";
+    const aud_search = searchParams.get("aud_search") || "";
+    const aud_page = parseInt(searchParams.get("aud_page")) || 1;
+
+    setAuditFilters((prev) => {
+      if (
+        prev.actionType !== aud_action ||
+        prev.entityType !== aud_entity ||
+        prev.from !== aud_from ||
+        prev.to !== aud_to ||
+        prev.search !== aud_search
+      ) {
+        return {
+          actionType: aud_action,
+          entityType: aud_entity,
+          from: aud_from,
+          to: aud_to,
+          search: aud_search,
+        };
+      }
+      return prev;
+    });
+
+    if (aud_page !== auditPage) setAuditPage(aud_page);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -328,6 +382,54 @@ function AdminDashboardContent() {
       loadActivities(activityPage, activitySearch);
     }
   }, [activityPage, activitySearch, activityLimit]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token && activeTab === "audit") {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadAuditLogs(auditPage, auditFilters);
+    }
+  }, [auditPage, auditFilters, auditLimit, activeTab]);
+
+  const loadAuditLogs = async (page = 1, filters = {}) => {
+    setAuditLoading(true);
+    try {
+      const token = localStorage.getItem("token");
+      const params = new URLSearchParams();
+      params.append("page", page.toString());
+      params.append("limit", auditLimit.toString());
+      if (filters.actionType) params.append("actionType", filters.actionType);
+      if (filters.entityType) params.append("entityType", filters.entityType);
+      if (filters.from) params.append("from", filters.from);
+      if (filters.to) params.append("to", filters.to);
+      if (filters.search) params.append("search", filters.search);
+
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/audit?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        const { logs, pagination } = response.data.data;
+        setAuditLogs(logs || []);
+        setAuditTotal(pagination.total || 0);
+      }
+    } catch (error) {
+      console.error("Error loading audit logs:", error);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const handleAuditFiltersChange = (newFilters) => {
+    setAuditFilters(newFilters);
+    setAuditPage(1);
+    syncFiltersToURL("audit", { ...newFilters, page: 1 });
+  };
 
   const loadAgents = async (filters = {}) => {
     try {
@@ -1167,6 +1269,8 @@ function AdminDashboardContent() {
               ? "Agent Performance Analytics"
               : activeTab === "reports"
               ? "Reports & Exports Dashboard"
+              : activeTab === "audit"
+              ? "Administrator Audit Trail"
               : "System Activity Logs"
           }
           subtitle={
@@ -1182,6 +1286,8 @@ function AdminDashboardContent() {
               ? "Analyze agent productivity, task completion rates, workload metrics, and leaderboard rankings."
               : activeTab === "reports"
               ? "Generate, download, and manage system performance reports."
+              : activeTab === "audit"
+              ? "View structural database state differencing snapshots, IP access locations, and administrator action logs."
               : "Track administrative updates, upload status changes, and system modifications."
           }
         />
@@ -1195,6 +1301,7 @@ function AdminDashboardContent() {
           <TabButton id="analytics" label="Analytics" />
           <TabButton id="reports" label="Reports" count={reports.length} />
           <TabButton id="activity" label="Activity" />
+          <TabButton id="audit" label="Audit Trail" count={auditTotal > 0 ? auditTotal : null} />
         </div>
 
         {/* Tab Content Components */}
@@ -1992,6 +2099,51 @@ function AdminDashboardContent() {
             </SectionCard>
           </div>
         )}
+
+        {activeTab === "audit" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            {/* Audit Filters */}
+            <AuditFilters
+              filters={auditFilters}
+              onChange={handleAuditFiltersChange}
+            />
+
+            {/* Audit History DataTable container */}
+            <SectionCard
+              title="Action History Logs"
+              description="A list of historical actions, database changes, and system operations."
+            >
+              <AuditHistoryTable
+                logs={auditLogs}
+                loading={auditLoading}
+                onLogClick={(log) => {
+                  setSelectedAuditLog(log);
+                  setIsAuditDrawerOpen(true);
+                }}
+              />
+
+              {!auditLoading && auditLogs.length > 0 && (
+                <div className="border-t border-gray-150 dark:border-gray-800/80 pt-5 mt-6">
+                  <TablePagination
+                    currentPage={auditPage}
+                    totalPages={Math.ceil(auditTotal / auditLimit)}
+                    onPageChange={(p) => {
+                      setAuditPage(p);
+                      syncFiltersToURL("audit", { ...auditFilters, page: p });
+                    }}
+                    pageSize={auditLimit}
+                    onPageSizeChange={(size) => {
+                      setAuditLimit(size);
+                      setAuditPage(1);
+                      syncFiltersToURL("audit", { ...auditFilters, page: 1 });
+                    }}
+                    totalRecords={auditTotal}
+                  />
+                </div>
+              )}
+            </SectionCard>
+          </div>
+        )}
       </div>
 
       <NotificationCenter
@@ -2001,6 +2153,15 @@ function AdminDashboardContent() {
         lastViewed={lastViewedActivity}
         onMarkAllRead={handleMarkAllNotificationsRead}
         loading={activitiesLoading}
+      />
+
+      <AuditDetailsDrawer
+        isOpen={isAuditDrawerOpen}
+        onClose={() => {
+          setIsAuditDrawerOpen(false);
+          setSelectedAuditLog(null);
+        }}
+        log={selectedAuditLog}
       />
     </div>
   );

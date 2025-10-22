@@ -16,6 +16,7 @@ const DataTable = ({
   defaultSortOrder = "asc",
   actions = null,
   showSearch = true,
+  onRowClick = null,
 }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -169,7 +170,10 @@ const DataTable = ({
                 paginatedData.map((row, rowIndex) => (
                   <tr
                     key={row._id || rowIndex}
-                    className="hover:bg-gray-50/40 dark:hover:bg-gray-800/20 odd:bg-white dark:odd:bg-gray-900 even:bg-gray-50/10 dark:even:bg-gray-800/5 transition-colors"
+                    onClick={() => onRowClick && onRowClick(row)}
+                    className={`odd:bg-white dark:odd:bg-gray-900 even:bg-gray-50/10 dark:even:bg-gray-800/5 transition-colors ${
+                      onRowClick ? "cursor-pointer hover:bg-gray-150/40 dark:hover:bg-gray-800/30" : "hover:bg-gray-50/40 dark:hover:bg-gray-800/20"
+                    }`}
                   >
                     {columns.map((col) => (
                       <td key={col.key} className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-100">
