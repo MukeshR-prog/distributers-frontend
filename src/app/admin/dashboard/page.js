@@ -26,6 +26,7 @@ import { io } from "socket.io-client";
 import AuditFilters from "../../../components/audit/AuditFilters";
 import AuditHistoryTable from "../../../components/audit/AuditHistoryTable";
 import AuditDetailsDrawer from "../../../components/audit/AuditDetailsDrawer";
+import SLAStatusCard from "../../../components/tasks/SLAStatusCard";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -145,6 +146,29 @@ function AdminDashboardContent() {
     to: searchParams.get("aud_to") || "",
     search: searchParams.get("aud_search") || "",
   });
+
+  const slaStats = useMemo(() => {
+    let onTrack = 0;
+    let approaching = 0;
+    let overdue = 0;
+
+    distributions.forEach((dist) => {
+      dist.agents?.forEach((agent) => {
+        agent.records?.forEach((record) => {
+          const status = record.slaStatus || "on_track";
+          if (status === "on_track") {
+            onTrack++;
+          } else if (status === "approaching_deadline") {
+            approaching++;
+          } else if (status === "overdue") {
+            overdue++;
+          }
+        });
+      });
+    });
+
+    return { onTrack, approaching, overdue };
+  }, [distributions]);
 
   const syncFiltersToURL = (tab, filters, nextTab = null) => {
     const params = new URLSearchParams(window.location.search);
@@ -1354,6 +1378,28 @@ function AdminDashboardContent() {
               />
             </div>
 
+            {/* SLA Status Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <SLAStatusCard
+                title="On Track Tasks"
+                value={slaStats.onTrack}
+                status="on_track"
+                loading={loading}
+              />
+              <SLAStatusCard
+                title="Approaching Deadline"
+                value={slaStats.approaching}
+                status="approaching_deadline"
+                loading={loading}
+              />
+              <SLAStatusCard
+                title="Overdue Tasks"
+                value={slaStats.overdue}
+                status="overdue"
+                loading={loading}
+              />
+            </div>
+
             {/* Split Sections */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Record Status Overview Card */}
@@ -1677,6 +1723,7 @@ function AdminDashboardContent() {
                     <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">FirstName</strong>,
                     <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">Phone</strong>, and
                     <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">Notes</strong>.
+                    You can also optionally include <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">Priority</strong> (low, medium, high, critical) and <strong className="underline decoration-blue-300 dark:decoration-blue-750 mx-1">DueDate</strong> columns.
                   </p>
                   <p className="text-xs text-blue-800 dark:text-blue-300 font-bold pt-1">
                     System Configuration Status: {agents.length} active agents.
