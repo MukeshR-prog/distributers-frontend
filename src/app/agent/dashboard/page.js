@@ -1,9 +1,14 @@
 "use client";
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import PriorityBadge from "../../../components/tasks/PriorityBadge";
 import DueDateIndicator from "../../../components/tasks/DueDateIndicator";
+import AgentWorkloadSummary from "../../../components/tasks/AgentWorkloadSummary";
+import QuickActionsPanel from "../../../components/tasks/QuickActionsPanel";
+import TaskQueueCard from "../../../components/tasks/TaskQueueCard";
+import ThemeToggle from "../../../components/common/ThemeToggle";
 
 export default function AgentDashboard() {
   const router = useRouter();
@@ -12,8 +17,12 @@ export default function AgentDashboard() {
   const [success, setSuccess] = useState("");
   const [agentData, setAgentData] = useState(null);
   const [records, setRecords] = useState([]);
+  const [summaryData, setSummaryData] = useState(null);
+  
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [activeQuickFilter, setActiveQuickFilter] = useState("all"); // "all" | "critical" | "overdue"
+  const [viewMode, setViewMode] = useState("queue"); // "queue" | "table"
 
   useEffect(() => {
     // Check authentication
@@ -37,10 +46,11 @@ export default function AgentDashboard() {
     setLoading(true);
     try {
       const response = await axios.get(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/distributions/my-records`
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/distributions/my-records`
       );
       if (response.data.success) {
         setRecords(response.data.records);
+        setSummaryData(response.data.summary);
       }
     } catch (error) {
       setError(
@@ -52,36 +62,32 @@ export default function AgentDashboard() {
     }
   };
 
- const updateRecordStatus = async (recordId, newStatus) => {
-  try {
-    console.log('Updating record:', recordId, 'to status:', newStatus);
-    
-    const response = await axios.patch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/distributions/records/${recordId}/status`,
-      { status: newStatus },
-      {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      }
-    );
-    
-    console.log('Update response:', response.data);
-    
-    if (response.data.success) {
-      setSuccess('Record status updated successfully!');
-      loadRecords(); // Reload records to reflect changes
+  const updateRecordStatus = async (recordId, newStatus) => {
+    try {
+      setError("");
+      setSuccess("");
       
-      // Clear success message after 3 seconds
-      setTimeout(() => setSuccess(''), 3000);
+      const response = await axios.patch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/distributions/records/${recordId}/status`,
+        { status: newStatus },
+        {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        }
+      );
+      
+      if (response.data.success) {
+        setSuccess('Record status updated successfully!');
+        loadRecords(); // Reload records to reflect changes
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || error.message;
+      setError('Error updating status: ' + errorMessage);
     }
-  } catch (error) {
-   
-    
-    const errorMessage = error.response?.data?.message || error.message;
-    setError('Error updating status: ' + errorMessage);
-  }
-};
+  };
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -89,18 +95,53 @@ export default function AgentDashboard() {
     router.push("/");
   };
 
-  // Filter records based on search term and status
-  const filteredRecords = records.filter((record) => {
-    const matchesSearch =
-      record.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.phone.includes(searchTerm) ||
-      record.notes.toLowerCase().includes(searchTerm.toLowerCase());
+  // Find the last active "in-progress" task for quick resumption
+  const lastActiveRecord = useMemo(() => {
+    const inProgress = records.filter(r => r.status === "in-progress");
+    if (inProgress.length === 0) return null;
+    inProgress.sort((a, b) => new Date(b.updatedAt || b.assignedAt) - new Date(a.updatedAt || a.assignedAt));
+    return inProgress[0];
+  }, [records]);
 
-    const matchesStatus =
-      statusFilter === "all" || record.status === statusFilter;
+  const handleResumeLastActive = () => {
+    if (lastActiveRecord) {
+      setSearchTerm(lastActiveRecord.firstName);
+      setStatusFilter("all");
+      setActiveQuickFilter("all");
+      setSuccess(`Resumed active task for ${lastActiveRecord.firstName}!`);
+      setTimeout(() => setSuccess(''), 3000);
+    }
+  };
 
-    return matchesSearch && matchesStatus;
-  });
+  // Filters based on search term, status filter, and quick actions filters
+  const filteredRecords = useMemo(() => {
+    return records.filter((record) => {
+      const matchesSearch =
+        (record.firstName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (record.phone || "").includes(searchTerm) ||
+        (record.notes || "").toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchesStatus =
+        statusFilter === "all" || record.status === statusFilter;
+
+      const matchesQuick =
+        activeQuickFilter === "all" ||
+        (activeQuickFilter === "critical" && record.priority === "critical") ||
+        (activeQuickFilter === "overdue" && record.slaStatus === "overdue");
+
+      return matchesSearch && matchesStatus && matchesQuick;
+    });
+  }, [records, searchTerm, statusFilter, activeQuickFilter]);
+
+  // Priority Board queue grouping
+  const activeRecords = useMemo(() => {
+    return filteredRecords.filter(r => r.status === "pending" || r.status === "in-progress");
+  }, [filteredRecords]);
+
+  const overdueTasks = useMemo(() => activeRecords.filter(r => r.slaStatus === "overdue"), [activeRecords]);
+  const criticalTasks = useMemo(() => activeRecords.filter(r => r.priority === "critical" && r.slaStatus !== "overdue"), [activeRecords]);
+  const dueSoonTasks = useMemo(() => activeRecords.filter(r => r.slaStatus === "approaching_deadline" && r.priority !== "critical"), [activeRecords]);
+  const remainingTasks = useMemo(() => activeRecords.filter(r => r.slaStatus === "on_track" && r.priority !== "critical"), [activeRecords]);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -118,98 +159,61 @@ export default function AgentDashboard() {
     }
   };
 
-  const getStatusOptions = (currentStatus) => {
-    const allStatuses = ["pending", "in-progress", "completed", "cancelled"];
-    return allStatuses.filter((status) => status !== currentStatus);
-  };
-
   if (!agentData) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center font-sans">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-green-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading dashboard...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-green-600 mx-auto"></div>
+          <p className="mt-4 text-sm font-semibold text-gray-500 dark:text-gray-400">Loading dashboard...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-50 flex flex-col font-sans transition-colors duration-200">
+      
+      {/* Top Header */}
+      <div className="bg-white/90 dark:bg-gray-900/90 border-b border-gray-200/80 dark:border-gray-800/80 sticky top-0 z-30 shadow-sm backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             <div className="flex items-center">
-              <div className="h-8 w-8 bg-green-600 rounded-lg flex items-center justify-center mr-3">
-                <svg
-                  className="h-5 w-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                  />
+              <div className="h-9 w-9 bg-green-600 rounded-xl flex items-center justify-center mr-3 shadow-md shadow-green-500/20">
+                <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
               </div>
               <div>
-                <h1 className="text-xl font-semibold text-gray-900">
-                  Agent Dashboard
-                </h1>
-                <p className="text-sm text-gray-600">
-                  Welcome, {agentData.name}
-                </p>
+                <h1 className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">Agent Console</h1>
+                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Welcome, {agentData.name}</p>
               </div>
             </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center px-4 py-2 text-sm text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors"
-            >
-              <svg
-                className="h-4 w-4 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+            <div className="flex items-center gap-3">
+              <ThemeToggle />
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-red-650 hover:text-red-700 hover:bg-red-50/50 dark:hover:bg-red-950/20 rounded-xl transition-all border border-transparent hover:border-red-100 dark:hover:border-red-900/30 cursor-pointer"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                />
-              </svg>
-              Logout
-            </button>
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                Logout
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Success/Error Messages */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-grow flex flex-col">
+        
+        {/* Success/Error Alerts */}
         {error && (
-          <div className="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg relative">
+          <div className="mb-6 p-4 bg-red-50 dark:bg-red-955/20 border border-red-200 dark:border-red-900/30 text-red-800 dark:text-red-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
-              <span>{error}</span>
-              <button
-                onClick={() => setError("")}
-                className="ml-4 text-red-700 hover:text-red-900 focus:outline-none"
-              >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
+              <span className="text-xs font-bold">{error}</span>
+              <button onClick={() => setError("")} className="ml-4 text-red-600 dark:text-red-400 hover:text-red-850 dark:hover:text-red-300 focus:outline-none">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
@@ -217,143 +221,40 @@ export default function AgentDashboard() {
         )}
 
         {success && (
-          <div className="mb-6 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg relative">
+          <div className="mb-6 p-4 bg-green-50 dark:bg-green-955/20 border border-green-200 dark:border-green-900/30 text-green-800 dark:text-green-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
-              <span>{success}</span>
-              <button
-                onClick={() => setSuccess("")}
-                className="ml-4 text-green-700 hover:text-green-900 focus:outline-none"
-              >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
+              <span className="text-xs font-bold">{success}</span>
+              <button onClick={() => setSuccess("")} className="ml-4 text-green-600 dark:text-green-400 hover:text-green-850 dark:hover:text-green-300 focus:outline-none">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
           </div>
         )}
 
-        {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <svg
-                  className="h-6 w-6 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
-                </svg>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">
-                  Total Records
-                </p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {records.length}
-                </p>
-              </div>
-            </div>
-          </div>
+        {/* Workload Summary Metric Board */}
+        <AgentWorkloadSummary
+          total={summaryData?.total}
+          pending={summaryData?.pending}
+          inProgress={summaryData?.inProgress}
+          completed={summaryData?.completed}
+          failed={summaryData?.failed}
+          slaStats={summaryData?.slaStats}
+          loading={loading}
+        />
 
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-yellow-100 rounded-lg">
-                <svg
-                  className="h-6 w-6 text-yellow-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Pending</p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {records.filter((r) => r.status === "pending").length}
-                </p>
-              </div>
-            </div>
-          </div>
+        {/* Quick Actions Panel */}
+        <QuickActionsPanel
+          activeFilter={activeQuickFilter}
+          onFilterChange={setActiveQuickFilter}
+          onResumeLastActive={handleResumeLastActive}
+          hasLastActive={!!lastActiveRecord}
+        />
 
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <svg
-                  className="h-6 w-6 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                </svg>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">In Progress</p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {records.filter((r) => r.status === "in-progress").length}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <svg
-                  className="h-6 w-6 text-green-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Completed</p>
-                <p className="text-2xl font-semibold text-gray-900">
-                  {records.filter((r) => r.status === "completed").length}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters and Search */}
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+        {/* Filters and Search Bar */}
+        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm mb-6">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex-1 max-w-lg">
               <div className="relative">
                 <input
@@ -361,29 +262,19 @@ export default function AgentDashboard() {
                   placeholder="Search by name, phone, or notes..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  className="w-full pl-9 pr-4 py-2.5 text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/15 focus:border-green-500 bg-gray-50/50 dark:bg-gray-950 text-gray-900 dark:text-white transition-all duration-200"
                 />
-                <svg
-                  className="absolute left-3 top-2.5 h-5 w-5 text-gray-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
+                <svg className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </div>
             </div>
 
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center gap-4 w-full md:w-auto">
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                className="flex-1 md:flex-none text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-2.5 bg-gray-50/50 dark:bg-gray-950 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
               >
                 <option value="all">All Status</option>
                 <option value="pending">Pending</option>
@@ -395,78 +286,175 @@ export default function AgentDashboard() {
               <button
                 onClick={loadRecords}
                 disabled={loading}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-green-300 flex items-center"
+                className="px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <svg
-                  className="h-4 w-4 mr-2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                  />
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
-                Refresh
+                Refresh Queue
               </button>
             </div>
           </div>
         </div>
 
-        {/* Records Table */}
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-lg font-medium text-gray-900">
-              Assigned Records ({filteredRecords.length})
-            </h2>
+        {/* View Switcher Controls */}
+        <div className="flex justify-between items-center mb-6">
+          <div className="flex p-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm">
+            <button
+              onClick={() => setViewMode("queue")}
+              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                viewMode === "queue"
+                  ? "bg-gray-100 dark:bg-gray-850 text-gray-900 dark:text-white"
+                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              Priority Queue
+            </button>
+            <button
+              onClick={() => setViewMode("table")}
+              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                viewMode === "table"
+                  ? "bg-gray-100 dark:bg-gray-850 text-gray-900 dark:text-white"
+                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+              }`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4h8m-8 8h8M3 6h3m12 0h3m-9-3v18" />
+              </svg>
+              Record List Table
+            </button>
           </div>
+        </div>
 
-          {loading ? (
-            <div className="text-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600 mx-auto"></div>
-              <p className="mt-2 text-gray-600">Loading records...</p>
+        {/* Priority Board Columns */}
+        {viewMode === "queue" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 animate-in fade-in duration-300">
+            {/* Overdue Column */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Overdue Tasks</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-100 dark:border-rose-900/20">{overdueTasks.length}</span>
+              </div>
+              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                {overdueTasks.map(record => (
+                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                ))}
+                {overdueTasks.length === 0 && (
+                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-500 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                    No overdue tasks
+                  </div>
+                )}
+              </div>
             </div>
-          ) : filteredRecords.length > 0 ? (
+
+            {/* Critical Column */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Critical Priority</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 border border-purple-100 dark:border-purple-900/20">{criticalTasks.length}</span>
+              </div>
+              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                {criticalTasks.map(record => (
+                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                ))}
+                {criticalTasks.length === 0 && (
+                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-500 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                    No critical tasks
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Due Soon Column */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Due Soon</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/20">{dueSoonTasks.length}</span>
+              </div>
+              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                {dueSoonTasks.map(record => (
+                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                ))}
+                {dueSoonTasks.length === 0 && (
+                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-500 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                    No tasks due soon
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Remaining Queue Column */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Remaining Queue</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-900/20">{remainingTasks.length}</span>
+              </div>
+              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                {remainingTasks.map(record => (
+                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                ))}
+                {remainingTasks.length === 0 && (
+                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-550 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                    Queue is empty
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Standard Records Table View */}
+        {viewMode === "table" && (
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl overflow-hidden shadow-sm animate-in fade-in duration-300">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/50">
+              <h2 className="text-sm font-extrabold text-gray-900 dark:text-white uppercase tracking-wider">
+                Assigned Records ({filteredRecords.length})
+              </h2>
+            </div>
+
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50 dark:bg-gray-800/40">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-850">
+                <thead className="bg-gray-50 dark:bg-gray-950/40">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Name
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Phone
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Priority
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Due Date
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       SLA Status
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                      Escalation
+                    </th>
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Notes
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800/50">
+                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
                   {filteredRecords.map((record) => (
-                    <tr key={record._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/10">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">
+                    <tr key={record._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-950/20 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-gray-900 dark:text-white">
                         {record.firstName}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-550 dark:text-gray-400">
+                      <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-550 dark:text-gray-400">
                         {record.phone}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -476,75 +464,60 @@ export default function AgentDashboard() {
                         <DueDateIndicator dueDate={record.dueDate} />
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold border uppercase tracking-wider ${
-                          record.slaStatus === 'overdue' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20' :
-                          record.slaStatus === 'approaching_deadline' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/20' :
-                          'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20'
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
+                          record.slaStatus === 'overdue' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-450 border-rose-100 dark:border-rose-500/25' :
+                          record.slaStatus === 'approaching_deadline' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-450 border-amber-100 dark:border-amber-500/25' :
+                          'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/25'
                         }`}>
                           {record.slaStatus ? record.slaStatus.replace('_', ' ') : 'on track'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 max-w-xs truncate">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {record.escalationLevel ? (
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-red-500/10 text-red-550 border border-red-500/25 tracking-wider">
+                            {record.escalationLevel.replace('_', ' ')}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400 dark:text-gray-500 text-xs italic font-semibold">-</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-xs text-gray-500 dark:text-gray-400 max-w-xs truncate">
                         {record.notes}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${getStatusColor(
-                            record.status
-                          )}`}
-                        >
-                          {record.status.replace("-", " ")}
+                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${getStatusColor(record.status)}`}>
+                          {record.status}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <select
-  value={record.status}
-  onChange={(e) => {
-    const recordId = record._id || record.id;
-    console.log('Selected record ID:', recordId, 'New status:', e.target.value);
-    updateRecordStatus(recordId, e.target.value);
-  }}
-  className="text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-green-500"
->
-  <option value={record.status}>{record.status.replace('-', ' ')}</option>
-  {getStatusOptions(record.status).map(status => (
-    <option key={status} value={status}>
-      {status.replace('-', ' ')}
-    </option>
-  ))}
-</select>
+                      <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold">
+                        <label htmlFor={`table-status-select-${record._id}`} className="sr-only">Update Status</label>
+                        <select
+                          id={`table-status-select-${record._id}`}
+                          value={record.status}
+                          onChange={(e) => updateRecordStatus(record._id || record.id, e.target.value)}
+                          className="text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 bg-gray-50 dark:bg-gray-950 text-gray-850 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="in-progress">In Progress</option>
+                          <option value="completed">Completed</option>
+                          <option value="cancelled">Cancelled</option>
+                        </select>
                       </td>
                     </tr>
                   ))}
+                  {filteredRecords.length === 0 && (
+                    <tr>
+                      <td colSpan="9" className="px-6 py-12 text-center text-xs font-semibold text-gray-400 dark:text-gray-500">
+                        No records match the filter/search criteria.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
-          ) : (
-            <div className="text-center py-12">
-              <svg
-                className="mx-auto h-12 w-12 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                />
-              </svg>
-              <h3 className="mt-2 text-sm font-medium text-gray-900">
-                No records found
-              </h3>
-              <p className="mt-1 text-sm text-gray-500">
-                {searchTerm || statusFilter !== "all"
-                  ? "Try adjusting your search or filter criteria."
-                  : "No records have been assigned to you yet."}
-              </p>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
+
       </div>
     </div>
   );
