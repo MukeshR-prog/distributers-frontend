@@ -27,6 +27,9 @@ import AuditFilters from "../../../components/audit/AuditFilters";
 import AuditHistoryTable from "../../../components/audit/AuditHistoryTable";
 import AuditDetailsDrawer from "../../../components/audit/AuditDetailsDrawer";
 import SLAStatusCard from "../../../components/tasks/SLAStatusCard";
+import WorkloadSummaryCard from "../../../components/workload/WorkloadSummaryCard";
+import WorkloadDistributionChart from "../../../components/workload/WorkloadDistributionChart";
+import ReassignmentDrawer from "../../../components/workload/ReassignmentDrawer";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -100,6 +103,14 @@ function AdminDashboardContent() {
     totalTasksCompleted: 0,
   });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+
+  const [workloadData, setWorkloadData] = useState([]);
+  const [workloadLoading, setWorkloadLoading] = useState(false);
+  const [workloadHealthFilter, setWorkloadHealthFilter] = useState("all");
+  const [reassignDrawerOpen, setReassignDrawerOpen] = useState(false);
+  const [selectedSourceAgentId, setSelectedSourceAgentId] = useState("");
+  const [selectedDistributionId, setSelectedDistributionId] = useState("");
+  const [selectedRecordIds, setSelectedRecordIds] = useState([]);
 
   const [analyticsFilters, setAnalyticsFilters] = useState({
     period: searchParams.get("an_period") || "30d",
@@ -453,6 +464,38 @@ function AdminDashboardContent() {
     setAuditFilters(newFilters);
     setAuditPage(1);
     syncFiltersToURL("audit", { ...newFilters, page: 1 });
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token && activeTab === "workload") {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadWorkloadData();
+    }
+  }, [activeTab]);
+
+  const loadWorkloadData = async () => {
+    setWorkloadLoading(true);
+    setError("");
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/analytics/workload`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      if (response.data.success) {
+        setWorkloadData(response.data.agentMetrics || []);
+      }
+    } catch (err) {
+      console.error("Error loading workload analytics:", err);
+      setError("Error loading workload analytics: " + (err.response?.data?.message || err.message));
+    } finally {
+      setWorkloadLoading(false);
+    }
   };
 
   const loadAgents = async (filters = {}) => {
@@ -1291,6 +1334,8 @@ function AdminDashboardContent() {
               ? "Distribution History"
               : activeTab === "analytics"
               ? "Agent Performance Analytics"
+              : activeTab === "workload"
+              ? "Workload Balancing & Analytics"
               : activeTab === "reports"
               ? "Reports & Exports Dashboard"
               : activeTab === "audit"
@@ -1308,6 +1353,8 @@ function AdminDashboardContent() {
               ? "Access paginated summaries of past distributed workloads."
               : activeTab === "analytics"
               ? "Analyze agent productivity, task completion rates, workload metrics, and leaderboard rankings."
+              : activeTab === "workload"
+              ? "Identify overloaded agent queues, trigger task reassignments, and balance system operations."
               : activeTab === "reports"
               ? "Generate, download, and manage system performance reports."
               : activeTab === "audit"
@@ -1323,6 +1370,7 @@ function AdminDashboardContent() {
           <TabButton id="upload" label="Upload & Distribute" />
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
           <TabButton id="analytics" label="Analytics" />
+          <TabButton id="workload" label="Workload Analytics" count={workloadData.length > 0 ? workloadData.length : null} />
           <TabButton id="reports" label="Reports" count={reports.length} />
           <TabButton id="activity" label="Activity" />
           <TabButton id="audit" label="Audit Trail" count={auditTotal > 0 ? auditTotal : null} />
@@ -1936,6 +1984,104 @@ function AdminDashboardContent() {
               <LeaderboardTable data={analyticsData.topPerformers} loading={analyticsLoading} />
             </SectionCard>
           </div>
+          )}
+
+        {activeTab === "workload" && (
+          <div className="space-y-8 animate-in fade-in duration-300">
+            {/* Workload Summary Metric Board */}
+            <WorkloadSummaryCard metrics={workloadData} loading={workloadLoading} />
+
+            {/* Distribution Visualizer Chart */}
+            <WorkloadDistributionChart metrics={workloadData} loading={workloadLoading} />
+
+            {/* Detailed Workload Management Grid */}
+            <SectionCard
+              title="Workload Management & Reallocation"
+              description="Monitor individual health indices and trigger bulk workload rebalancing."
+              actions={
+                <select
+                  value={workloadHealthFilter}
+                  onChange={(e) => setWorkloadHealthFilter(e.target.value)}
+                  className="text-xs font-semibold border border-gray-250 dark:border-gray-800 rounded-xl px-3 py-2 bg-gray-50/50 dark:bg-gray-950 focus:outline-none focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 text-gray-900 dark:text-white transition-all duration-200"
+                >
+                  <option value="all">All Health Statuses</option>
+                  <option value="Healthy">Healthy Only</option>
+                  <option value="Moderate">Moderate Only</option>
+                  <option value="Overloaded">Overloaded Only</option>
+                </select>
+              }
+            >
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                  <thead className="bg-gray-50 dark:bg-gray-950/40">
+                    <tr>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Agent Name</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Email</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Active / Total Tasks</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">Overdue</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">Critical</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Health Score</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">Status</th>
+                      <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
+                    {(workloadHealthFilter === "all" ? workloadData : workloadData.filter(item => item.status === workloadHealthFilter)).map((agent) => (
+                      <tr key={agent.agentId} className="hover:bg-gray-50/50 dark:hover:bg-gray-950/20 transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-gray-900 dark:text-white">{agent.name}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-550 dark:text-gray-400">{agent.email}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-900 dark:text-white">
+                          {agent.activeTasks} <span className="text-gray-400 font-medium">/ {agent.totalAssigned}</span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-rose-600 dark:text-rose-450">{agent.overdueTasks}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-purple-650 dark:text-purple-400">{agent.criticalTasks}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs font-bold">
+                          <span className={`inline-flex px-2 py-0.5 rounded-lg text-xs font-bold ${
+                            agent.healthScore >= 80 ? "text-emerald-700 bg-emerald-50 dark:bg-emerald-950/20" :
+                            agent.healthScore >= 50 ? "text-amber-700 bg-amber-50 dark:bg-amber-950/20" :
+                            "text-rose-700 bg-rose-50 dark:bg-rose-950/20"
+                          }`}>
+                            {agent.healthScore}%
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className={`inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full border uppercase tracking-wider ${
+                            agent.status === "Healthy" ? "bg-green-50 text-green-700 dark:bg-green-950/30 dark:text-green-400 border-green-100 dark:border-green-900/30" :
+                            agent.status === "Moderate" ? "bg-yellow-50 text-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-450 border-yellow-100 dark:border-yellow-900/30" :
+                            "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-400 border-red-100 dark:border-red-900/30"
+                          }`}>
+                            {agent.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs">
+                          <button
+                            type="button"
+                            disabled={agent.activeTasks === 0}
+                            onClick={() => {
+                              setSelectedSourceAgentId(agent.agentId);
+                              setSelectedDistributionId("");
+                              setSelectedRecordIds([]);
+                              setReassignDrawerOpen(true);
+                            }}
+                            className="text-blue-650 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-bold bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/50 dark:hover:bg-blue-950/50 px-3 py-1.5 rounded-lg transition-all duration-200 border border-transparent hover:border-blue-100 dark:hover:border-blue-900/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            Reassign Work
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {(workloadHealthFilter === "all" ? workloadData : workloadData.filter(item => item.status === workloadHealthFilter)).length === 0 && (
+                      <tr>
+                        <td colSpan="8" className="px-6 py-12 text-center text-xs font-semibold text-gray-400 dark:text-gray-550">
+                          No agent workloads match the filter criteria.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </SectionCard>
+          </div>
         )}
 
         {activeTab === "reports" && (
@@ -2209,6 +2355,20 @@ function AdminDashboardContent() {
           setSelectedAuditLog(null);
         }}
         log={selectedAuditLog}
+      />
+
+      <ReassignmentDrawer
+        isOpen={reassignDrawerOpen}
+        onClose={() => setReassignDrawerOpen(false)}
+        agents={agents}
+        distributions={distributions}
+        initialSourceAgentId={selectedSourceAgentId}
+        initialDistributionId={selectedDistributionId}
+        initialRecordIds={selectedRecordIds}
+        onSuccess={async () => {
+          await loadWorkloadData();
+          loadDashboardStats();
+        }}
       />
     </div>
   );

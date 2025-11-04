@@ -6,6 +6,7 @@ import axios from 'axios';
 import PriorityBadge from '../../../../components/tasks/PriorityBadge';
 import DueDateIndicator from '../../../../components/tasks/DueDateIndicator';
 import ThemeToggle from '../../../../components/common/ThemeToggle';
+import ReassignmentDrawer from '../../../../components/workload/ReassignmentDrawer';
 
 export default function DistributionDetails() {
   const router = useRouter();
@@ -27,6 +28,12 @@ export default function DistributionDetails() {
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
 
+  // Workload rebalancing states
+  const [agents, setAgents] = useState([]);
+  const [selectedRecordIds, setSelectedRecordIds] = useState([]);
+  const [selectedSourceAgentId, setSelectedSourceAgentId] = useState('');
+  const [reassignDrawerOpen, setReassignDrawerOpen] = useState(false);
+
   useEffect(() => {
     // Check authentication
     const token = localStorage.getItem('token');
@@ -42,7 +49,39 @@ export default function DistributionDetails() {
     
     // Load distribution details
     loadDistribution();
+    loadAgents();
   }, [router, params.id]);
+
+  const loadAgents = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/agents`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.data.success) {
+        setAgents(response.data.agents);
+      }
+    } catch (err) {
+      console.error('Error loading agents:', err);
+    }
+  };
+
+  const handleRecordSelect = (agentId, recordId) => {
+    if (selectedSourceAgentId !== agentId) {
+      setSelectedSourceAgentId(agentId);
+      setSelectedRecordIds([recordId]);
+    } else {
+      const updated = selectedRecordIds.includes(recordId)
+        ? selectedRecordIds.filter(id => id !== recordId)
+        : [...selectedRecordIds, recordId];
+      setSelectedRecordIds(updated);
+      if (updated.length === 0) {
+        setSelectedSourceAgentId('');
+      }
+    }
+  };
 
   const loadDistribution = async () => {
     try {
@@ -317,6 +356,7 @@ export default function DistributionDetails() {
         <div className="space-y-8">
           {distribution.agents.map((agent, index) => {
             const filteredRecords = getFilteredRecords(agent.records);
+            const agentIdStr = (agent.agentId?._id || agent.agentId || '').toString();
             
             return (
               <div key={agent._id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-sm overflow-hidden transition-all duration-200 hover:shadow-md">
@@ -326,10 +366,24 @@ export default function DistributionDetails() {
                       <h3 className="text-base font-bold text-gray-900 dark:text-white">
                         Agent {index + 1}: {agent.agentName}
                       </h3>
-                      <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-0.5">{agent.agentEmail}</p>
+                      <p className="text-xs font-semibold text-gray-550 dark:text-gray-400 mt-0.5">{agent.agentEmail}</p>
                     </div>
-                    <div className="text-xs font-bold text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 px-3.5 py-1.5 rounded-xl">
-                      Assigned: {agent.assignedCount} records ({filteredRecords.length} filtered)
+                    <div className="flex items-center gap-3">
+                      {selectedSourceAgentId === agentIdStr && selectedRecordIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setReassignDrawerOpen(true)}
+                          className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/10 transition-all cursor-pointer flex items-center gap-1.5 animate-in fade-in"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                          </svg>
+                          Bulk Reassign ({selectedRecordIds.length})
+                        </button>
+                      )}
+                      <div className="text-xs font-bold text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 px-3.5 py-1.5 rounded-xl">
+                        Assigned: {agent.assignedCount} records ({filteredRecords.length} filtered)
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -338,28 +392,44 @@ export default function DistributionDetails() {
                   <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
                     <thead className="bg-gray-50 dark:bg-gray-950/40">
                       <tr>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider w-10">
+                          <input 
+                            type="checkbox"
+                            checked={selectedSourceAgentId === agentIdStr && selectedRecordIds.length === filteredRecords.length && filteredRecords.length > 0}
+                            onChange={() => {
+                              if (selectedSourceAgentId === agentIdStr && selectedRecordIds.length === filteredRecords.length) {
+                                setSelectedRecordIds([]);
+                                setSelectedSourceAgentId('');
+                              } else {
+                                setSelectedSourceAgentId(agentIdStr);
+                                setSelectedRecordIds(filteredRecords.map(r => r._id));
+                              }
+                            }}
+                            className="accent-blue-600 cursor-pointer"
+                          />
+                        </th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">
                           First Name
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">
                           Phone
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider">
                           Notes
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider">
                           Priority
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider">
                           Due Date
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider">
                           Status
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider">
                           SLA Status
                         </th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider">
                           Actions
                         </th>
                       </tr>
@@ -367,6 +437,14 @@ export default function DistributionDetails() {
                     <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
                       {filteredRecords.map((record, recordIndex) => (
                         <tr key={recordIndex} className="hover:bg-gray-50/50 dark:hover:bg-gray-950/30 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap text-xs">
+                            <input 
+                              type="checkbox"
+                              checked={selectedSourceAgentId === agentIdStr && selectedRecordIds.includes(record._id)}
+                              onChange={() => handleRecordSelect(agentIdStr, record._id)}
+                              className="accent-blue-600 cursor-pointer"
+                            />
+                          </td>
                           <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-900 dark:text-white">
                             {record.firstName}
                           </td>
@@ -394,6 +472,7 @@ export default function DistributionDetails() {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-xs">
                             <button
+                              type="button"
                               onClick={() => openEditModal(record)}
                               className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-bold bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100/50 dark:hover:bg-blue-950/50 px-3 py-1.5 rounded-lg transition-all duration-200 border border-transparent hover:border-blue-100 dark:hover:border-blue-900/30"
                             >
@@ -502,6 +581,21 @@ export default function DistributionDetails() {
           </div>
         </div>
       )}
+
+      <ReassignmentDrawer
+        isOpen={reassignDrawerOpen}
+        onClose={() => setReassignDrawerOpen(false)}
+        agents={agents}
+        distributions={[distribution]}
+        initialSourceAgentId={selectedSourceAgentId}
+        initialDistributionId={distribution._id}
+        initialRecordIds={selectedRecordIds}
+        onSuccess={async () => {
+          setSelectedRecordIds([]);
+          setSelectedSourceAgentId('');
+          await loadDistribution();
+        }}
+      />
     </div>
   );
 }
