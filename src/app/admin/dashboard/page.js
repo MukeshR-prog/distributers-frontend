@@ -30,6 +30,9 @@ import SLAStatusCard from "../../../components/tasks/SLAStatusCard";
 import WorkloadSummaryCard from "../../../components/workload/WorkloadSummaryCard";
 import WorkloadDistributionChart from "../../../components/workload/WorkloadDistributionChart";
 import ReassignmentDrawer from "../../../components/workload/ReassignmentDrawer";
+import PerformanceScoreCard from "../../../components/performance/PerformanceScoreCard";
+import PerformanceTrendChart from "../../../components/performance/PerformanceTrendChart";
+import CoachingInsights from "../../../components/performance/CoachingInsights";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -103,6 +106,18 @@ function AdminDashboardContent() {
     totalTasksCompleted: 0,
   });
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+
+  // Agent Performance Scorecard system state
+  const [performanceData, setPerformanceData] = useState({
+    topPerformers: [],
+    improvementNeeded: [],
+    teamAverageScore: 0,
+    scoreDistribution: {},
+    agents: []
+  });
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [analyticsSubTab, setAnalyticsSubTab] = useState("overview"); // "overview" | "scorecards"
+  const [selectedAgentId, setSelectedAgentId] = useState("");
 
   const [workloadData, setWorkloadData] = useState([]);
   const [workloadLoading, setWorkloadLoading] = useState(false);
@@ -474,6 +489,14 @@ function AdminDashboardContent() {
     }
   }, [activeTab]);
 
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token && activeTab === "analytics") {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadPerformanceData();
+    }
+  }, [activeTab]);
+
   const loadWorkloadData = async () => {
     setWorkloadLoading(true);
     setError("");
@@ -495,6 +518,43 @@ function AdminDashboardContent() {
       setError("Error loading workload analytics: " + (err.response?.data?.message || err.message));
     } finally {
       setWorkloadLoading(false);
+    }
+  };
+
+  const loadPerformanceData = async () => {
+    setPerformanceLoading(true);
+    setError("");
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/analytics/performance`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      if (response.data.success) {
+        setPerformanceData({
+          topPerformers: response.data.topPerformers || [],
+          improvementNeeded: response.data.improvementNeeded || [],
+          teamAverageScore: response.data.teamAverageScore || 0,
+          scoreDistribution: response.data.scoreDistribution || {},
+          agents: response.data.agents || []
+        });
+        
+        if (response.data.agents && response.data.agents.length > 0) {
+          setSelectedAgentId((prevId) => {
+            const exists = response.data.agents.some(a => a.agentId === prevId);
+            return exists ? prevId : response.data.agents[0].agentId;
+          });
+        }
+      }
+    } catch (err) {
+      console.error("Error loading performance analytics:", err);
+      setError("Error loading performance analytics: " + (err.response?.data?.message || err.message));
+    } finally {
+      setPerformanceLoading(false);
     }
   };
 
@@ -1901,90 +1961,283 @@ function AdminDashboardContent() {
           </div>
         )}
 
-        {activeTab === "analytics" && (
+               {activeTab === "analytics" && (
           <div className="space-y-8 animate-in fade-in duration-300">
-            {/* Analytics Filters component */}
-            <AnalyticsFilters
-              period={analyticsFilters.period}
-              fromDate={analyticsFilters.fromDate}
-              toDate={analyticsFilters.toDate}
-              onChange={(newFilters) => {
-                setAnalyticsFilters(newFilters);
-                syncFiltersToURL("analytics", newFilters);
-              }}
-            />
-
-            {/* Analytics KPI Overview Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <PerformanceCard
-                title="Total Tasks Completed"
-                value={analyticsData.totalTasksCompleted}
-                icon={
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                }
-                trend="Completed workloads"
-                trendType="up"
-                loading={analyticsLoading}
-              />
-
-              <PerformanceCard
-                title="Active Agents"
-                value={analyticsData.activeAgents}
-                icon={
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0z" />
-                  </svg>
-                }
-                trend="Agents with status active"
-                trendType="neutral"
-                loading={analyticsLoading}
-              />
-
-              <PerformanceCard
-                title="Avg Completion Rate"
-                value={`${analyticsData.averageCompletionRate}%`}
-                icon={
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                  </svg>
-                }
-                trend="Overall success percentage"
-                trendType={analyticsData.averageCompletionRate >= 70 ? "up" : "neutral"}
-                loading={analyticsLoading}
-              />
-
-              <PerformanceCard
-                title="Pending Tasks"
-                value={analyticsData.completionMetrics?.pending || 0}
-                icon={
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                }
-                trend="Unfinished record queues"
-                trendType="neutral"
-                loading={analyticsLoading}
-              />
+            {/* Sub-tab navigation */}
+            <div className="flex border-b border-gray-200 dark:border-gray-800 gap-1 mb-6">
+              <button
+                onClick={() => setAnalyticsSubTab("overview")}
+                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                  analyticsSubTab === "overview"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400 font-extrabold"
+                    : "border-transparent text-gray-500 hover:text-gray-750 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                Performance Overview
+              </button>
+              <button
+                onClick={() => setAnalyticsSubTab("scorecards")}
+                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                  analyticsSubTab === "scorecards"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400 font-extrabold"
+                    : "border-transparent text-gray-500 hover:text-gray-750 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                Agent Scorecards
+              </button>
             </div>
 
-            {/* Performance Charts (SVG visualizers) */}
-            <PerformanceChart
-              topPerformers={analyticsData.topPerformers}
-              completionMetrics={analyticsData.completionMetrics}
-              loading={analyticsLoading}
-            />
+            {analyticsSubTab === "overview" ? (
+              <div className="space-y-8 animate-in fade-in duration-300">
+                {/* Analytics Filters component */}
+                <AnalyticsFilters
+                  period={analyticsFilters.period}
+                  fromDate={analyticsFilters.fromDate}
+                  toDate={analyticsFilters.toDate}
+                  onChange={(newFilters) => {
+                    setAnalyticsFilters(newFilters);
+                    syncFiltersToURL("analytics", newFilters);
+                  }}
+                />
 
-            {/* Leaderboard Rankings Table */}
-            <SectionCard
-              title="Agent Performance Leaderboard"
-              description="Ranked overview of all active agents based on workload completion rate and capacity."
-            >
-              <LeaderboardTable data={analyticsData.topPerformers} loading={analyticsLoading} />
-            </SectionCard>
+                {/* Analytics KPI Overview Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <PerformanceCard
+                    title="Total Tasks Completed"
+                    value={analyticsData.totalTasksCompleted}
+                    icon={
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    }
+                    trend="Completed workloads"
+                    trendType="up"
+                    loading={analyticsLoading}
+                  />
+
+                  <PerformanceCard
+                    title="Active Agents"
+                    value={analyticsData.activeAgents}
+                    icon={
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                    }
+                    trend="Agents with status active"
+                    trendType="neutral"
+                    loading={analyticsLoading}
+                  />
+
+                  <PerformanceCard
+                    title="Avg Completion Rate"
+                    value={`${analyticsData.averageCompletionRate}%`}
+                    icon={
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                      </svg>
+                    }
+                    trend="Overall success percentage"
+                    trendType={analyticsData.averageCompletionRate >= 70 ? "up" : "neutral"}
+                    loading={analyticsLoading}
+                  />
+
+                  <PerformanceCard
+                    title="Pending Tasks"
+                    value={analyticsData.completionMetrics?.pending || 0}
+                    icon={
+                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    }
+                    trend="Unfinished record queues"
+                    trendType="neutral"
+                    loading={analyticsLoading}
+                  />
+                </div>
+
+                {/* Performance Charts (SVG visualizers) */}
+                <PerformanceChart
+                  topPerformers={analyticsData.topPerformers}
+                  completionMetrics={analyticsData.completionMetrics}
+                  loading={analyticsLoading}
+                />
+
+                {/* Leaderboard Rankings Table */}
+                <SectionCard
+                  title="Agent Performance Leaderboard"
+                  description="Ranked overview of all active agents based on workload completion rate and capacity."
+                >
+                  <LeaderboardTable data={analyticsData.topPerformers} loading={analyticsLoading} />
+                </SectionCard>
+              </div>
+            ) : (
+              <div className="space-y-8 animate-in fade-in duration-300">
+                {/* Scorecards summary KPI Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Team Avg Score</span>
+                      <h3 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">{performanceLoading ? "..." : `${performanceData.teamAverageScore} / 100`}</h3>
+                    </div>
+                    <div className="p-3 bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Top Performers (A+/A)</span>
+                      <h3 className="text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                        {performanceLoading ? "..." : (performanceData.scoreDistribution["A+"] || 0) + (performanceData.scoreDistribution["A"] || 0)}
+                      </h3>
+                    </div>
+                    <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-850 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Average Performers (B)</span>
+                      <h3 className="text-3xl font-black text-blue-600 dark:text-blue-400 tracking-tight">{performanceLoading ? "..." : performanceData.scoreDistribution["B"] || 0}</h3>
+                    </div>
+                    <div className="p-3 bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Improvement Needed</span>
+                      <h3 className="text-3xl font-black text-rose-600 dark:text-rose-400 tracking-tight">{performanceLoading ? "..." : performanceData.improvementNeeded.length}</h3>
+                    </div>
+                    <div className="p-3 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+
+                {performanceLoading && performanceData.agents.length === 0 ? (
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-12 text-center shadow-sm animate-pulse">
+                    <div className="h-6 w-48 bg-gray-200 dark:bg-gray-800 rounded mx-auto mb-4"></div>
+                    <div className="h-4 w-72 bg-gray-200 dark:bg-gray-800 rounded mx-auto"></div>
+                  </div>
+                ) : performanceData.agents.length === 0 ? (
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-12 text-center shadow-sm">
+                    <p className="text-sm font-semibold text-gray-400 dark:text-gray-550">No agent performance scorecards recorded.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start animate-in fade-in duration-300">
+                    {/* Left: Leaderboard Column */}
+                    <div className="lg:col-span-1 space-y-6">
+                      <SectionCard
+                        title="Scorecard Leaderboard"
+                        description="Select an agent to inspect performance scorecards, coaching tips, and historical charts."
+                      >
+                        <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+                          {[...performanceData.agents]
+                            .sort((a, b) => b.metrics.performanceScore - a.metrics.performanceScore)
+                            .map((item, idx) => {
+                              const isSelected = selectedAgentId === item.agentId;
+                              const gradeStyles = {
+                                "A+": "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/30",
+                                "A": "text-green-600 bg-green-50 dark:bg-green-950/20 border-green-100 dark:border-green-900/30",
+                                "B": "text-blue-600 bg-blue-50 dark:bg-blue-950/20 border-blue-100 dark:border-blue-900/30",
+                                "C": "text-amber-600 bg-amber-50 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/30",
+                                "D": "text-rose-600 bg-rose-50 dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/30"
+                              };
+                              return (
+                                <div
+                                  key={item.agentId}
+                                  onClick={() => setSelectedAgentId(item.agentId)}
+                                  className={`p-3.5 border rounded-xl flex items-center justify-between cursor-pointer transition-all duration-200 ${
+                                    isSelected
+                                      ? "border-blue-600 bg-blue-50/50 dark:bg-blue-950/15 shadow-sm"
+                                      : "border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <span className="text-xs font-bold text-gray-400 dark:text-gray-500 w-5 text-center">
+                                      #{idx + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <h5 className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                        {item.name}
+                                      </h5>
+                                      <p className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 truncate">
+                                        {item.email}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2.5 flex-shrink-0">
+                                    <div className="text-right">
+                                      <span className="text-xs font-black text-gray-900 dark:text-white">
+                                        {item.metrics.performanceScore}
+                                      </span>
+                                      <span className="text-[10px] text-gray-400 dark:text-gray-500 block">
+                                        Score
+                                      </span>
+                                    </div>
+                                    <span className={`px-2 py-0.5 text-[10px] font-extrabold rounded border ${gradeStyles[item.metrics.grade] || gradeStyles["D"]}`}>
+                                      {item.metrics.grade}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </SectionCard>
+                    </div>
+
+                    {/* Right: Selected Agent Analytics View */}
+                    <div className="lg:col-span-2 space-y-6">
+                      {(() => {
+                        const activeAgent = performanceData.agents.find(a => a.agentId === selectedAgentId);
+                        if (!activeAgent) return null;
+
+                        const rank = [...performanceData.agents]
+                          .sort((a, b) => b.metrics.performanceScore - a.metrics.performanceScore)
+                          .findIndex(a => a.agentId === selectedAgentId) + 1;
+
+                        return (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch animate-in fade-in duration-300">
+                            {/* Score Card */}
+                            <div className="md:col-span-2">
+                              <PerformanceScoreCard
+                                agent={activeAgent}
+                                rank={rank}
+                                totalAgents={performanceData.agents.length}
+                              />
+                            </div>
+
+                            {/* Trend Chart */}
+                            <div className="md:col-span-1">
+                              <PerformanceTrendChart agent={activeAgent} />
+                            </div>
+
+                            {/* Coaching Insights */}
+                            <div className="md:col-span-1">
+                              <CoachingInsights agent={activeAgent} />
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-          )}
+        )}
 
         {activeTab === "workload" && (
           <div className="space-y-8 animate-in fade-in duration-300">
