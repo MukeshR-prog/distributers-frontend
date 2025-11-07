@@ -33,6 +33,9 @@ import ReassignmentDrawer from "../../../components/workload/ReassignmentDrawer"
 import PerformanceScoreCard from "../../../components/performance/PerformanceScoreCard";
 import PerformanceTrendChart from "../../../components/performance/PerformanceTrendChart";
 import CoachingInsights from "../../../components/performance/CoachingInsights";
+import RiskScoreCard from "../../../components/predictions/RiskScoreCard";
+import RiskDistributionChart from "../../../components/predictions/RiskDistributionChart";
+import RiskInsightsPanel from "../../../components/predictions/RiskInsightsPanel";
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
@@ -116,8 +119,20 @@ function AdminDashboardContent() {
     agents: []
   });
   const [performanceLoading, setPerformanceLoading] = useState(false);
-  const [analyticsSubTab, setAnalyticsSubTab] = useState("overview"); // "overview" | "scorecards"
+  const [analyticsSubTab, setAnalyticsSubTab] = useState("overview"); // "overview" | "scorecards" | "predictions"
   const [selectedAgentId, setSelectedAgentId] = useState("");
+
+  // Predictive SLA Risk Analysis state
+  const [riskData, setRiskData] = useState({
+    globalMetrics: {
+      totalRisk: 0,
+      criticalRisksCount: 0,
+      upcomingSLABreaches: 0
+    },
+    scoreDistribution: {},
+    agents: []
+  });
+  const [riskLoading, setRiskLoading] = useState(false);
 
   const [workloadData, setWorkloadData] = useState([]);
   const [workloadLoading, setWorkloadLoading] = useState(false);
@@ -493,9 +508,13 @@ function AdminDashboardContent() {
     const token = localStorage.getItem("token");
     if (token && activeTab === "analytics") {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-      loadPerformanceData();
+      if (analyticsSubTab === "predictions") {
+        loadRiskData();
+      } else {
+        loadPerformanceData();
+      }
     }
-  }, [activeTab]);
+  }, [activeTab, analyticsSubTab]);
 
   const loadWorkloadData = async () => {
     setWorkloadLoading(true);
@@ -555,6 +574,41 @@ function AdminDashboardContent() {
       setError("Error loading performance analytics: " + (err.response?.data?.message || err.message));
     } finally {
       setPerformanceLoading(false);
+    }
+  };
+
+  const loadRiskData = async () => {
+    setRiskLoading(true);
+    setError("");
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/analytics/risk`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+      if (response.data.success) {
+        setRiskData({
+          globalMetrics: response.data.globalMetrics || { totalRisk: 0, criticalRisksCount: 0, upcomingSLABreaches: 0 },
+          scoreDistribution: response.data.scoreDistribution || {},
+          agents: response.data.agents || []
+        });
+        
+        if (response.data.agents && response.data.agents.length > 0) {
+          setSelectedAgentId((prevId) => {
+            const exists = response.data.agents.some(a => a.agentId === prevId);
+            return exists ? prevId : response.data.agents[0].agentId;
+          });
+        }
+      }
+    } catch (err) {
+      console.error("Error loading risk predictions:", err);
+      setError("Error loading risk predictions: " + (err.response?.data?.message || err.message));
+    } finally {
+      setRiskLoading(false);
     }
   };
 
@@ -1964,10 +2018,10 @@ function AdminDashboardContent() {
                {activeTab === "analytics" && (
           <div className="space-y-8 animate-in fade-in duration-300">
             {/* Sub-tab navigation */}
-            <div className="flex border-b border-gray-200 dark:border-gray-800 gap-1 mb-6">
+            <div className="flex border-b border-gray-200 dark:border-gray-800 gap-1 mb-6 overflow-x-auto">
               <button
                 onClick={() => setAnalyticsSubTab("overview")}
-                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                   analyticsSubTab === "overview"
                     ? "border-blue-600 text-blue-600 dark:text-blue-400 font-extrabold"
                     : "border-transparent text-gray-500 hover:text-gray-750 dark:text-gray-400 dark:hover:text-gray-300"
@@ -1977,13 +2031,23 @@ function AdminDashboardContent() {
               </button>
               <button
                 onClick={() => setAnalyticsSubTab("scorecards")}
-                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                   analyticsSubTab === "scorecards"
                     ? "border-blue-600 text-blue-600 dark:text-blue-400 font-extrabold"
                     : "border-transparent text-gray-500 hover:text-gray-750 dark:text-gray-400 dark:hover:text-gray-300"
                 }`}
               >
                 Agent Scorecards
+              </button>
+              <button
+                onClick={() => setAnalyticsSubTab("predictions")}
+                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                  analyticsSubTab === "predictions"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400 font-extrabold"
+                    : "border-transparent text-gray-500 hover:text-gray-750 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                Predictions
               </button>
             </div>
 
@@ -2070,7 +2134,7 @@ function AdminDashboardContent() {
                   <LeaderboardTable data={analyticsData.topPerformers} loading={analyticsLoading} />
                 </SectionCard>
               </div>
-            ) : (
+            ) : analyticsSubTab === "scorecards" ? (
               <div className="space-y-8 animate-in fade-in duration-300">
                 {/* Scorecards summary KPI Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -2227,6 +2291,159 @@ function AdminDashboardContent() {
                             {/* Coaching Insights */}
                             <div className="md:col-span-1">
                               <CoachingInsights agent={activeAgent} />
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-8 animate-in fade-in duration-300">
+                {/* Risk summary KPI Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-450 dark:text-gray-555 uppercase tracking-wider block">Team Avg Risk Index</span>
+                      <h3 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">{riskLoading ? "..." : `${riskData.globalMetrics.totalRisk} / 100`}</h3>
+                    </div>
+                    <div className="p-3 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-455 dark:text-gray-550 uppercase tracking-wider block">Critical Risks</span>
+                      <h3 className="text-3xl font-black text-rose-600 dark:text-rose-400 tracking-tight">{riskLoading ? "..." : riskData.globalMetrics.criticalRisksCount}</h3>
+                    </div>
+                    <div className="p-3 bg-rose-100 dark:bg-rose-950/40 text-rose-650 dark:text-rose-455 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div className="bg-white dark:bg-gray-900 border border-gray-205 dark:border-gray-850 rounded-2xl p-6 shadow-sm flex items-center justify-between">
+                    <div className="space-y-2">
+                      <span className="text-xs font-bold text-gray-450 dark:text-gray-555 uppercase tracking-wider block">Impending SLA Breaches</span>
+                      <h3 className="text-3xl font-black text-amber-600 dark:text-amber-450 tracking-tight">{riskLoading ? "..." : riskData.globalMetrics.upcomingSLABreaches}</h3>
+                    </div>
+                    <div className="p-3 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 rounded-2xl">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+
+                {riskLoading && riskData.agents.length === 0 ? (
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-12 text-center shadow-sm animate-pulse">
+                    <div className="h-6 w-48 bg-gray-200 dark:bg-gray-800 rounded mx-auto mb-4"></div>
+                    <div className="h-4 w-72 bg-gray-200 dark:bg-gray-800 rounded mx-auto"></div>
+                  </div>
+                ) : riskData.agents.length === 0 ? (
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-12 text-center shadow-sm">
+                    <p className="text-sm font-semibold text-gray-400 dark:text-gray-550">No agent risk profiles recorded.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start animate-in fade-in duration-300">
+                    {/* Left: Leaderboard Column */}
+                    <div className="lg:col-span-1 space-y-6">
+                      <SectionCard
+                        title="Risk Leaderboard"
+                        description="Select an agent to view real-time risk calculations, SVG charts, and predictive warnings."
+                      >
+                        <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+                          {[...riskData.agents]
+                            .sort((a, b) => b.metrics.riskScore - a.metrics.riskScore)
+                            .map((item, idx) => {
+                              const isSelected = selectedAgentId === item.agentId;
+                              const categoryColors = {
+                                "Critical Risk": "text-rose-600 bg-rose-50 dark:bg-rose-950/20 border-rose-100 dark:border-rose-900/30",
+                                "High Risk": "text-amber-600 bg-amber-50 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/30",
+                                "Medium Risk": "text-blue-600 bg-blue-50 dark:bg-blue-950/20 border-blue-100 dark:border-blue-900/30",
+                                "Low Risk": "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/30"
+                              };
+                              return (
+                                <div
+                                  key={item.agentId}
+                                  onClick={() => setSelectedAgentId(item.agentId)}
+                                  className={`p-3.5 border rounded-xl flex items-center justify-between cursor-pointer transition-all duration-200 ${
+                                    isSelected
+                                      ? "border-blue-600 bg-blue-50/50 dark:bg-blue-950/15 shadow-sm"
+                                      : "border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <span className="text-xs font-bold text-gray-400 dark:text-gray-500 w-5 text-center">
+                                      #{idx + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <h5 className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                        {item.name}
+                                      </h5>
+                                      <p className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 truncate">
+                                        {item.email}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2.5 flex-shrink-0">
+                                    <div className="text-right">
+                                      <span className="text-xs font-black text-gray-900 dark:text-white">
+                                        {item.metrics.riskScore}
+                                      </span>
+                                      <span className="text-[10px] text-gray-400 dark:text-gray-550 block">
+                                        Risk
+                                      </span>
+                                    </div>
+                                    <span className={`px-2 py-0.5 text-[9px] font-extrabold rounded border ${categoryColors[item.metrics.riskCategory] || categoryColors["Low Risk"]}`}>
+                                      {item.metrics.riskCategory.split(' ')[0]}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </SectionCard>
+                    </div>
+
+                    {/* Right: Selected Agent Analytics View */}
+                    <div className="lg:col-span-2 space-y-6">
+                      {(() => {
+                        const activeAgent = riskData.agents.find(a => a.agentId === selectedAgentId);
+                        if (!activeAgent) return null;
+
+                        const rank = [...riskData.agents]
+                          .sort((a, b) => b.metrics.riskScore - a.metrics.riskScore)
+                          .findIndex(a => a.agentId === selectedAgentId) + 1;
+
+                        return (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch animate-in fade-in duration-300">
+                            {/* Risk Score Card */}
+                            <div className="md:col-span-2">
+                              <RiskScoreCard
+                                agent={activeAgent}
+                                rank={rank}
+                                totalAgents={riskData.agents.length}
+                              />
+                            </div>
+
+                            {/* Risk Distribution Chart */}
+                            <div className="md:col-span-2">
+                              <RiskDistributionChart
+                                agent={activeAgent}
+                                scoreDistribution={riskData.scoreDistribution}
+                              />
+                            </div>
+
+                            {/* Risk Insights Panel */}
+                            <div className="md:col-span-2">
+                              <RiskInsightsPanel agent={activeAgent} />
                             </div>
                           </div>
                         );
