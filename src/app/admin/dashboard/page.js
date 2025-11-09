@@ -37,6 +37,19 @@ import RiskScoreCard from "../../../components/predictions/RiskScoreCard";
 import RiskDistributionChart from "../../../components/predictions/RiskDistributionChart";
 import RiskInsightsPanel from "../../../components/predictions/RiskInsightsPanel";
 
+const AIInsightsPanel = dynamic(() => import("../../../components/ai/AIInsightsPanel"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading AI Insights...</div>
+});
+const AICoachingCard = dynamic(() => import("../../../components/ai/AICoachingCard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Agent Coaching...</div>
+});
+const ExecutiveSummaryCard = dynamic(() => import("../../../components/ai/ExecutiveSummaryCard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Executive Summary...</div>
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -133,6 +146,12 @@ function AdminDashboardContent() {
     agents: []
   });
   const [riskLoading, setRiskLoading] = useState(false);
+
+  // AI Operations Coaching Assistant states
+  const [aiInsightsData, setAiInsightsData] = useState(null);
+  const [aiInsightsLoading, setAiInsightsLoading] = useState(false);
+  const [aiExecData, setAiExecData] = useState(null);
+  const [aiExecLoading, setAiExecLoading] = useState(false);
 
   const [workloadData, setWorkloadData] = useState([]);
   const [workloadLoading, setWorkloadLoading] = useState(false);
@@ -510,11 +529,43 @@ function AdminDashboardContent() {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       if (analyticsSubTab === "predictions") {
         loadRiskData();
+      } else if (analyticsSubTab === "ai") {
+        loadAIInsightsData();
+        loadAIExecData();
+        loadPerformanceData();
       } else {
         loadPerformanceData();
       }
     }
   }, [activeTab, analyticsSubTab]);
+
+  const loadAIInsightsData = async () => {
+    setAiInsightsLoading(true);
+    try {
+      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/ai/insights`);
+      if (response.data.success) {
+        setAiInsightsData(response.data);
+      }
+    } catch (err) {
+      console.error("Error loading AI insights:", err);
+    } finally {
+      setAiInsightsLoading(false);
+    }
+  };
+
+  const loadAIExecData = async () => {
+    setAiExecLoading(true);
+    try {
+      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/ai/executive-summary`);
+      if (response.data.success) {
+        setAiExecData(response.data);
+      }
+    } catch (err) {
+      console.error("Error loading AI executive summary:", err);
+    } finally {
+      setAiExecLoading(false);
+    }
+  };
 
   const loadWorkloadData = async () => {
     setWorkloadLoading(true);
@@ -2049,6 +2100,16 @@ function AdminDashboardContent() {
               >
                 Predictions
               </button>
+              <button
+                onClick={() => setAnalyticsSubTab("ai")}
+                className={`py-3 px-6 text-sm font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                  analyticsSubTab === "ai"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400 font-extrabold"
+                    : "border-transparent text-gray-500 hover:text-gray-750 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                AI Operations Assistant
+              </button>
             </div>
 
             {analyticsSubTab === "overview" ? (
@@ -2299,7 +2360,7 @@ function AdminDashboardContent() {
                   </div>
                 )}
               </div>
-            ) : (
+            ) : analyticsSubTab === "predictions" ? (
               <div className="space-y-8 animate-in fade-in duration-300">
                 {/* Risk summary KPI Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -2451,6 +2512,27 @@ function AdminDashboardContent() {
                     </div>
                   </div>
                 )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start animate-in fade-in duration-300">
+                {/* Left: Strategic Briefing and Insights */}
+                <div className="xl:col-span-2 space-y-8">
+                  <ExecutiveSummaryCard
+                    data={aiExecData}
+                    loading={aiExecLoading}
+                  />
+                  <AIInsightsPanel
+                    data={aiInsightsData}
+                    loading={aiInsightsLoading}
+                  />
+                </div>
+
+                {/* Right: Agent Specific Coaching */}
+                <div className="xl:col-span-1">
+                  <AICoachingCard
+                    agents={performanceData.agents}
+                  />
+                </div>
               </div>
             )}
           </div>
