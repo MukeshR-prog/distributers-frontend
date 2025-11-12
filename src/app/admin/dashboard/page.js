@@ -50,6 +50,15 @@ const ExecutiveSummaryCard = dynamic(() => import("../../../components/ai/Execut
   loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Executive Summary...</div>
 });
 
+const AutomationMetricsCard = dynamic(() => import("../../../components/automation/AutomationMetricsCard"), {
+  ssr: false,
+  loading: () => <div className="h-24 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Automation Metrics...</div>
+});
+const AutomationRuleCard = dynamic(() => import("../../../components/automation/AutomationRuleCard"), { ssr: false });
+const AutomationRuleBuilder = dynamic(() => import("../../../components/automation/AutomationRuleBuilder"), { ssr: false });
+const ScheduledReportsTable = dynamic(() => import("../../../components/automation/ScheduledReportsTable"), { ssr: false });
+const AutomationHistoryList = dynamic(() => import("../../../components/automation/AutomationHistoryList"), { ssr: false });
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -180,6 +189,14 @@ function AdminDashboardContent() {
   const [generatePeriod, setGeneratePeriod] = useState("30d");
   const [generateFrom, setGenerateFrom] = useState("");
   const [generateTo, setGenerateTo] = useState("");
+
+  // Automation Center states
+  const [automationRules, setAutomationRules] = useState([]);
+  const [automationMetrics, setAutomationMetrics] = useState(null);
+  const [automationHistory, setAutomationHistory] = useState([]);
+  const [automationLoading, setAutomationLoading] = useState(false);
+  const [isRuleBuilderOpen, setIsRuleBuilderOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState(null);
 
   const [activities, setActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(false);
@@ -520,6 +537,107 @@ function AdminDashboardContent() {
     if (token && activeTab === "workload") {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       loadWorkloadData();
+    }
+  }, [activeTab]);
+
+  const loadAutomationData = async () => {
+    setAutomationLoading(true);
+    setError("");
+    try {
+      const token = localStorage.getItem("token");
+      const headers = { Authorization: `Bearer ${token}` };
+      const [rulesRes, metricsRes, historyRes] = await Promise.all([
+        axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/automation`, { headers }),
+        axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/automation/analytics`, { headers }),
+        axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/automation/history`, { headers })
+      ]);
+      if (rulesRes.data.success) {
+        setAutomationRules(rulesRes.data.rules || []);
+      }
+      if (metricsRes.data.success) {
+        setAutomationMetrics(metricsRes.data.analytics || null);
+      }
+      if (historyRes.data.success) {
+        setAutomationHistory(historyRes.data.history || []);
+      }
+    } catch (err) {
+      console.error("Error loading automation data:", err);
+      setError("Failed to load automation records: " + (err.response?.data?.message || err.message));
+    } finally {
+      setAutomationLoading(false);
+    }
+  };
+
+  const handleToggleRule = async (rule) => {
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.put(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/automation/${rule._id}`,
+        { isEnabled: !rule.isEnabled },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (response.data.success) {
+        setSuccess(`Rule "${rule.name}" ${!rule.isEnabled ? "enabled" : "paused"} successfully!`);
+        loadAutomationData();
+      }
+    } catch (err) {
+      console.error("Error toggling rule:", err);
+      setError("Failed to update rule status: " + (err.response?.data?.message || err.message));
+    }
+  };
+
+  const handleSaveRule = async (ruleData) => {
+    try {
+      const token = localStorage.getItem("token");
+      let response;
+      if (editingRule) {
+        response = await axios.put(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/automation/${editingRule._id}`,
+          ruleData,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      } else {
+        response = await axios.post(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/automation`,
+          ruleData,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      }
+      if (response.data.success) {
+        setSuccess(editingRule ? "Automation rule updated successfully!" : "Automation rule created successfully!");
+        setIsRuleBuilderOpen(false);
+        setEditingRule(null);
+        loadAutomationData();
+      }
+    } catch (err) {
+      console.error("Error saving rule:", err);
+      setError("Failed to save rule: " + (err.response?.data?.message || err.message));
+    }
+  };
+
+  const handleDeleteRule = async (rule) => {
+    if (!confirm(`Are you sure you want to delete the automation rule "${rule.name}"?`)) return;
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.delete(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/automation/${rule._id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (response.data.success) {
+        setSuccess("Automation rule deleted successfully!");
+        loadAutomationData();
+      }
+    } catch (err) {
+      console.error("Error deleting rule:", err);
+      setError("Failed to delete rule: " + (err.response?.data?.message || err.message));
+    }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token && activeTab === "automation") {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadAutomationData();
     }
   }, [activeTab]);
 
@@ -1503,6 +1621,8 @@ function AdminDashboardContent() {
               ? "Workload Balancing & Analytics"
               : activeTab === "reports"
               ? "Reports & Exports Dashboard"
+              : activeTab === "automation"
+              ? "Workflow Automation & Scheduled Tasks"
               : activeTab === "audit"
               ? "Administrator Audit Trail"
               : "System Activity Logs"
@@ -1522,6 +1642,8 @@ function AdminDashboardContent() {
               ? "Identify overloaded agent queues, trigger task reassignments, and balance system operations."
               : activeTab === "reports"
               ? "Generate, download, and manage system performance reports."
+              : activeTab === "automation"
+              ? "Configure rules to automatically handle SLA risks, overdue queues, and schedule periodic reports."
               : activeTab === "audit"
               ? "View structural database state differencing snapshots, IP access locations, and administrator action logs."
               : "Track administrative updates, upload status changes, and system modifications."
@@ -1537,6 +1659,7 @@ function AdminDashboardContent() {
           <TabButton id="analytics" label="Analytics" />
           <TabButton id="workload" label="Workload Analytics" count={workloadData.length > 0 ? workloadData.length : null} />
           <TabButton id="reports" label="Reports" count={reports.length} />
+          <TabButton id="automation" label="Automation Center" count={automationRules.length > 0 ? automationRules.length : null} />
           <TabButton id="activity" label="Activity" />
           <TabButton id="audit" label="Audit Trail" count={auditTotal > 0 ? auditTotal : null} />
         </div>
@@ -2780,6 +2903,193 @@ function AdminDashboardContent() {
                 />
               </SectionCard>
             </div>
+          </div>
+        )}
+
+        {activeTab === "automation" && (
+          <div className="space-y-10 animate-in fade-in duration-300">
+            {/* Metrics Row */}
+            <AutomationMetricsCard metrics={automationMetrics} loading={automationLoading} />
+
+            {/* AI Recommendations Panel (Enterprise Manual Approval Flow) */}
+            <div className="space-y-5">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-2.5 w-2.5 relative">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500"></span>
+                  </span>
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">AI-Recommended Operations Rules</h3>
+                </div>
+                <p className="text-xs text-gray-550 dark:text-gray-400 font-semibold">
+                  Intelligent rules suggested by the AI Operations Coaching Assistant. Approve recommended rules to activate immediately.
+                </p>
+              </div>
+
+              {[
+                {
+                  name: "AI Recommended: SLA Risk Alert",
+                  triggerType: "SLA_RISK",
+                  condition: { field: "slaRisk", operator: "==", value: "Critical Risk" },
+                  action: { type: "CREATE_ALERT", params: { message: "Critical SLA Breach Risk detected. Operations review requested." } }
+                },
+                {
+                  name: "AI Recommended: Capacity Overload Monitor",
+                  triggerType: "WORKLOAD_THRESHOLD",
+                  condition: { field: "activeTasks", operator: ">", value: 15 },
+                  action: { type: "CREATE_ALERT", params: { message: "Agent capacity exceeded normal queue threshold." } }
+                },
+                {
+                  name: "AI Recommended: Weekly Analytics Report",
+                  triggerType: "WEEKLY_REPORT",
+                  condition: null,
+                  action: { type: "GENERATE_REPORT", params: { reportType: "analytics" } }
+                }
+              ].filter(
+                (rec) => !automationRules.some(r => r.triggerType === rec.triggerType && r.condition?.field === rec.condition?.field && r.condition?.value === rec.condition?.value)
+              ).length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      name: "AI Recommended: SLA Risk Alert",
+                      triggerType: "SLA_RISK",
+                      condition: { field: "slaRisk", operator: "==", value: "Critical Risk" },
+                      action: { type: "CREATE_ALERT", params: { message: "Critical SLA Breach Risk detected. Operations review requested." } },
+                      description: "Alerts administrative leads instantly when predictive engine flags a critical SLA breach likelihood."
+                    },
+                    {
+                      name: "AI Recommended: Capacity Overload Monitor",
+                      triggerType: "WORKLOAD_THRESHOLD",
+                      condition: { field: "activeTasks", operator: ">", value: 15 },
+                      action: { type: "CREATE_ALERT", params: { message: "Agent capacity exceeded normal queue threshold." } },
+                      description: "Fires notification warning when active agent workload task depth exceeds 15 assigned files."
+                    },
+                    {
+                      name: "AI Recommended: Weekly Analytics Report",
+                      triggerType: "WEEKLY_REPORT",
+                      condition: null,
+                      action: { type: "GENERATE_REPORT", params: { reportType: "analytics" } },
+                      description: "Triggers fully consolidated operational analytics reporting automatically every Friday evening."
+                    }
+                  ].filter(
+                    (rec) => !automationRules.some(r => r.triggerType === rec.triggerType && r.condition?.field === rec.condition?.field && r.condition?.value === rec.condition?.value)
+                  ).map((rec, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-gradient-to-br from-indigo-50/40 to-blue-50/20 dark:from-gray-900/60 dark:to-gray-905/30 border border-blue-150/40 dark:border-gray-800 rounded-2xl p-5 flex flex-col justify-between shadow-sm hover:shadow transition-all duration-300"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="px-2.5 py-0.5 text-[9px] font-extrabold bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 rounded-full border border-blue-200 dark:border-blue-900/50 uppercase tracking-wider">
+                            AI Recommendation
+                          </span>
+                        </div>
+                        <h4 className="text-sm font-bold text-gray-900 dark:text-white">{rec.name}</h4>
+                        <p className="text-xxs text-gray-500 dark:text-gray-400 font-semibold leading-relaxed">{rec.description}</p>
+                      </div>
+
+                      <div className="mt-5 pt-3 border-t border-gray-150/40 dark:border-gray-800/60 flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase">
+                          {rec.triggerType.replace(/_/g, " ")}
+                        </span>
+                        <button
+                          onClick={() => handleSaveRule(rec)}
+                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xxs font-bold shadow transition-all hover:-translate-y-0.5 cursor-pointer"
+                        >
+                          Approve & Activate
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-emerald-50/25 dark:bg-emerald-950/10 border border-emerald-100 dark:border-emerald-900/30 p-5 rounded-2xl text-center shadow-sm">
+                  <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-400">
+                    ✓ All AI-recommended operational rules have been approved and activated!
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Active Triggers & Rule Configurations */}
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-1">
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">Active Rule Triggers</h3>
+                  <p className="text-xs text-gray-550 dark:text-gray-400 font-semibold">
+                    Manage status toggles, execution schedules, and parameters for all active operational triggers.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setEditingRule(null);
+                    setIsRuleBuilderOpen(true);
+                  }}
+                  className="px-4.5 py-2.5 bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-950 rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 cursor-pointer flex items-center gap-1.5"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Create Custom Rule
+                </button>
+              </div>
+
+              {automationRules.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {automationRules.map((rule) => (
+                    <AutomationRuleCard
+                      key={rule._id}
+                      rule={rule}
+                      onToggle={handleToggleRule}
+                      onEdit={(r) => {
+                        setEditingRule(r);
+                        setIsRuleBuilderOpen(true);
+                      }}
+                      onDelete={handleDeleteRule}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-10 text-center shadow-sm">
+                  <p className="text-sm font-semibold text-gray-450 dark:text-gray-500">
+                    No custom rules defined yet. Create a custom rule to start automating operations.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Scheduled Report Generators */}
+            <div className="space-y-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Consolidated Report Schedules</h3>
+                <p className="text-xs text-gray-550 dark:text-gray-400 font-semibold">
+                  List of time-scheduled briefing rules that automatically output PDF and Excel exports.
+                </p>
+              </div>
+              <ScheduledReportsTable rules={automationRules} loading={automationLoading} />
+            </div>
+
+            {/* History Logs */}
+            <div className="space-y-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">Rule Execution Audit Log</h3>
+                <p className="text-xs text-gray-550 dark:text-gray-400 font-semibold">
+                  Audit trail recording every automated trigger fired, runtime duration, payloads, and errors.
+                </p>
+              </div>
+              <AutomationHistoryList history={automationHistory} loading={automationLoading} />
+            </div>
+
+            {/* Builder Dialog Drawer */}
+            <AutomationRuleBuilder
+              isOpen={isRuleBuilderOpen}
+              onClose={() => {
+                setIsRuleBuilderOpen(false);
+                setEditingRule(null);
+              }}
+              onSave={handleSaveRule}
+              editingRule={editingRule}
+            />
           </div>
         )}
 
