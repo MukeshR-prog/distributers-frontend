@@ -59,6 +59,17 @@ const AutomationRuleBuilder = dynamic(() => import("../../../components/automati
 const ScheduledReportsTable = dynamic(() => import("../../../components/automation/ScheduledReportsTable"), { ssr: false });
 const AutomationHistoryList = dynamic(() => import("../../../components/automation/AutomationHistoryList"), { ssr: false });
 
+const ExecutiveKPIGrid = dynamic(() => import("../../../components/executive/ExecutiveKPIGrid"), {
+  ssr: false,
+  loading: () => <div className="h-24 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse" />
+});
+const BusinessHealthScore = dynamic(() => import("../../../components/executive/BusinessHealthScore"), { ssr: false });
+const OperationalRiskMatrix = dynamic(() => import("../../../components/executive/OperationalRiskMatrix"), { ssr: false });
+const ExecutiveTrendCharts = dynamic(() => import("../../../components/executive/ExecutiveTrendCharts"), { ssr: false });
+const DepartmentPerformanceTable = dynamic(() => import("../../../components/executive/DepartmentPerformanceTable"), { ssr: false });
+const ExecutiveActionCenter = dynamic(() => import("../../../components/executive/ExecutiveActionCenter"), { ssr: false });
+const ExecutiveInsightsPanel = dynamic(() => import("../../../components/executive/ExecutiveInsightsPanel"), { ssr: false });
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -102,6 +113,8 @@ function AdminDashboardContent() {
     countryCode: "+1",
     phone: "",
     password: "",
+    department: "General Operations",
+    team: "Default Team",
   });
 
   // File upload data
@@ -197,6 +210,10 @@ function AdminDashboardContent() {
   const [automationLoading, setAutomationLoading] = useState(false);
   const [isRuleBuilderOpen, setIsRuleBuilderOpen] = useState(false);
   const [editingRule, setEditingRule] = useState(null);
+
+  // Executive Command Center states
+  const [executiveData, setExecutiveData] = useState(null);
+  const [executiveLoading, setExecutiveLoading] = useState(false);
 
   const [activities, setActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(false);
@@ -638,6 +655,34 @@ function AdminDashboardContent() {
     if (token && activeTab === "automation") {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       loadAutomationData();
+    }
+  }, [activeTab]);
+
+  const loadExecutiveData = async () => {
+    setExecutiveLoading(true);
+    setError("");
+    try {
+      const token = localStorage.getItem("token");
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/executive/dashboard`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (response.data.success) {
+        setExecutiveData(response.data.data);
+      }
+    } catch (err) {
+      console.error("Error loading executive dashboard data:", err);
+      setError("Failed to load executive metrics: " + (err.response?.data?.message || err.message));
+    } finally {
+      setExecutiveLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (token && activeTab === "executive") {
+      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      loadExecutiveData();
     }
   }, [activeTab]);
 
@@ -1261,6 +1306,8 @@ function AdminDashboardContent() {
           countryCode: "+1",
           phone: "",
           password: "",
+          department: "General Operations",
+          team: "Default Team",
         });
         setShowAddAgent(false);
         loadAgents(agentFilters);
@@ -1609,6 +1656,8 @@ function AdminDashboardContent() {
           title={
             activeTab === "overview"
               ? "Dashboard Overview"
+              : activeTab === "executive"
+              ? "Executive Command Center"
               : activeTab === "agents"
               ? "Agent Management"
               : activeTab === "upload"
@@ -1630,6 +1679,8 @@ function AdminDashboardContent() {
           subtitle={
             activeTab === "overview"
               ? "Real-time key performance indicators, status allocations, and recent upload logs."
+              : activeTab === "executive"
+              ? "High-level organizational visibility, operational health monitoring, and AI-generated strategic insights."
               : activeTab === "agents"
               ? "Register, monitor, edit, and delete task agents participating in the system."
               : activeTab === "upload"
@@ -1653,6 +1704,7 @@ function AdminDashboardContent() {
         {/* Tab Selection Row */}
         <div className="flex space-x-3 mb-8 overflow-x-auto pb-2 scrollbar-none">
           <TabButton id="overview" label="Dashboard Overview" />
+          <TabButton id="executive" label="Executive Command Center" />
           <TabButton id="agents" label="Agents" count={agents.length} />
           <TabButton id="upload" label="Upload & Distribute" />
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
@@ -1903,6 +1955,45 @@ function AdminDashboardContent() {
           </div>
         )}
 
+        {activeTab === "executive" && (
+          <div className="space-y-8 animate-in fade-in duration-300">
+            {/* KPI Cards Grid */}
+            <ExecutiveKPIGrid metrics={executiveData?.executiveMetrics} />
+
+            {/* Health dial & Risk heatmap split row */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-1">
+                <BusinessHealthScore health={executiveData?.businessHealth} />
+              </div>
+              <div className="lg:col-span-2">
+                <OperationalRiskMatrix risks={executiveData?.operationalRisks} />
+              </div>
+            </div>
+
+            {/* Historical trend charts */}
+            <ExecutiveTrendCharts snapshots={executiveData?.executiveSnapshots} />
+
+            {/* Priorities action center & AI Executive Briefing split row */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2">
+                <ExecutiveInsightsPanel insights={executiveData?.aiInsights} loading={executiveLoading} />
+              </div>
+              <div className="lg:col-span-1">
+                <ExecutiveActionCenter actions={executiveData?.executiveActions} />
+              </div>
+            </div>
+
+            {/* Department Performance breakdown */}
+            <div className="space-y-4">
+              <div className="flex flex-col gap-1">
+                <h4 className="text-sm font-bold text-gray-850 dark:text-gray-255">Regional Department Performance</h4>
+                <p className="text-xxs text-gray-550 dark:text-gray-400 font-semibold uppercase tracking-wider">Operational parameters grouped by real department and team settings</p>
+              </div>
+              <DepartmentPerformanceTable departments={executiveData?.departmentPerformance} loading={executiveLoading} />
+            </div>
+          </div>
+        )}
+
         {activeTab === "agents" && (
           <div className="animate-in fade-in duration-300">
             <SectionCard
@@ -1973,6 +2064,20 @@ function AdminDashboardContent() {
                       onChange={(e) => setAgentForm({ ...agentForm, password: e.target.value })}
                       className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                       required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Department (e.g. Finance)"
+                      value={agentForm.department}
+                      onChange={(e) => setAgentForm({ ...agentForm, department: e.target.value })}
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Team (e.g. Alpha)"
+                      value={agentForm.team}
+                      onChange={(e) => setAgentForm({ ...agentForm, team: e.target.value })}
+                      className="px-3.5 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-medium"
                     />
                     <div className="flex space-x-2 sm:col-span-2 lg:col-span-1">
                       <button
