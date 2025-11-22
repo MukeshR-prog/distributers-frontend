@@ -80,6 +80,11 @@ const OptimizationDashboard = dynamic(() => import("../../../components/optimiza
   loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Workforce Optimization...</div>
 });
 
+const ResourceDashboard = dynamic(() => import("../../../components/resources/ResourceDashboard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Resource Management...</div>
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -1672,6 +1677,8 @@ function AdminDashboardContent() {
               ? "Executive Command Center"
               : activeTab === "optimization"
               ? "Workforce Capacity Planning"
+              : activeTab === "resources"
+              ? "Resource Management & Multi-Team Allocations"
               : activeTab === "agents"
               ? "Agent Management"
               : activeTab === "upload"
@@ -1699,6 +1706,8 @@ function AdminDashboardContent() {
               ? "High-level organizational visibility, operational health monitoring, and AI-generated strategic insights."
               : activeTab === "optimization"
               ? "Proactively plan staffing requirements, run simulations, audit optimization deltas, and audit team capacity benchmarks."
+              : activeTab === "resources"
+              ? "Manage team members, audit utilization indices, run smart cross-team reallocations, and trace allocation plan logs."
               : activeTab === "agents"
               ? "Register, monitor, edit, and delete task agents participating in the system."
               : activeTab === "upload"
@@ -1725,6 +1734,7 @@ function AdminDashboardContent() {
           <TabButton id="command-center" label="Operations War Room" />
           <TabButton id="executive" label="Executive Command Center" />
           <TabButton id="optimization" label="Workforce Optimization" />
+          <TabButton id="resources" label="Resource Management" />
           <TabButton id="agents" label="Agents" count={agents.length} />
           <TabButton id="upload" label="Upload & Distribute" />
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
@@ -1984,6 +1994,12 @@ function AdminDashboardContent() {
         {activeTab === "optimization" && (
           <div className="animate-in fade-in duration-300">
             <OptimizationDashboard />
+          </div>
+        )}
+
+        {activeTab === "resources" && (
+          <div className="animate-in fade-in duration-300">
+            <ResourceDashboard />
           </div>
         )}
 
