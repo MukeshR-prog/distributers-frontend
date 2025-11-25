@@ -85,6 +85,11 @@ const ResourceDashboard = dynamic(() => import("../../../components/resources/Re
   loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Resource Management...</div>
 });
 
+const SecurityDashboard = dynamic(() => import("../../../components/security/SecurityDashboard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Security Center...</div>
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -1679,6 +1684,8 @@ function AdminDashboardContent() {
               ? "Workforce Capacity Planning"
               : activeTab === "resources"
               ? "Resource Management & Multi-Team Allocations"
+              : activeTab === "security"
+              ? "Enterprise Security Center & Access Governance"
               : activeTab === "agents"
               ? "Agent Management"
               : activeTab === "upload"
@@ -1708,6 +1715,8 @@ function AdminDashboardContent() {
               ? "Proactively plan staffing requirements, run simulations, audit optimization deltas, and audit team capacity benchmarks."
               : activeTab === "resources"
               ? "Manage team members, audit utilization indices, run smart cross-team reallocations, and trace allocation plan logs."
+              : activeTab === "security"
+              ? "Monitor access governance, track authentication events, configure role template permissions, and run vulnerability scans."
               : activeTab === "agents"
               ? "Register, monitor, edit, and delete task agents participating in the system."
               : activeTab === "upload"
@@ -1735,6 +1744,7 @@ function AdminDashboardContent() {
           <TabButton id="executive" label="Executive Command Center" />
           <TabButton id="optimization" label="Workforce Optimization" />
           <TabButton id="resources" label="Resource Management" />
+          <TabButton id="security" label="Security Center" />
           <TabButton id="agents" label="Agents" count={agents.length} />
           <TabButton id="upload" label="Upload & Distribute" />
           <TabButton id="distributions" label="Distribution History" count={distributions.length} />
@@ -2000,6 +2010,12 @@ function AdminDashboardContent() {
         {activeTab === "resources" && (
           <div className="animate-in fade-in duration-300">
             <ResourceDashboard />
+          </div>
+        )}
+
+        {activeTab === "security" && (
+          <div className="animate-in fade-in duration-300">
+            <SecurityDashboard />
           </div>
         )}
 
