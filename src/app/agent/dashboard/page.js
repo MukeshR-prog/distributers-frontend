@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import PriorityBadge from "../../../components/tasks/PriorityBadge";
@@ -10,25 +10,37 @@ import QuickActionsPanel from "../../../components/tasks/QuickActionsPanel";
 import TaskQueueCard from "../../../components/tasks/TaskQueueCard";
 import ThemeToggle from "../../../components/common/ThemeToggle";
 
-// Import new Workspace components
+// Import workspace components
 import AgentWorkspaceHeader from "../../../components/agent/AgentWorkspaceHeader";
 import DailyPlanCard from "../../../components/agent/DailyPlanCard";
 import AgentRankCard from "../../../components/agent/AgentRankCard";
 import ProductivityDashboard from "../../../components/agent/ProductivityDashboard";
 
+// Import analytics components
+import ProductivityScoreCard from "../../../components/agent-analytics/ProductivityScoreCard";
+import SLAMetricsCard from "../../../components/agent-analytics/SLAMetricsCard";
+import ResolutionMetricsCard from "../../../components/agent-analytics/ResolutionMetricsCard";
+import PerformanceTrendChart from "../../../components/agent-analytics/PerformanceTrendChart";
+import ProductivityInsights from "../../../components/agent-analytics/ProductivityInsights";
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [agentData, setAgentData] = useState(null);
   const [records, setRecords] = useState([]);
   const [summaryData, setSummaryData] = useState(null);
   const [workspaceData, setWorkspaceData] = useState(null);
+  const [analyticsData, setAnalyticsData] = useState(null);
   
+  // Client-side analytics response cache timestamp
+  const [analyticsCacheTime, setAnalyticsCacheTime] = useState(0);
+
   // Navigation tab state
-  const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks"
+  const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks" | "analytics"
 
   // Tasks search & filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -50,10 +62,17 @@ export default function AgentDashboard() {
     axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
     setAgentData(user);
 
-    // Load data
+    // Initial load
     loadRecords();
     loadWorkspaceData();
   }, [router]);
+
+  // Hook to fetch analytics details when switching to analytics tab
+  useEffect(() => {
+    if (activeTab === "analytics") {
+      loadAnalyticsData();
+    }
+  }, [activeTab]);
 
   const loadRecords = async () => {
     setLoading(true);
@@ -94,6 +113,32 @@ export default function AgentDashboard() {
     }
   };
 
+  const loadAnalyticsData = async (force = false) => {
+    const now = Date.now();
+    // 5-minute cache bypass check
+    if (!force && analyticsData && (now - analyticsCacheTime < 5 * 60 * 1000)) {
+      return; // Use cached state
+    }
+
+    setAnalyticsLoading(true);
+    try {
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/agent-workspace/analytics`
+      );
+      if (response.data.success) {
+        setAnalyticsData(response.data);
+        setAnalyticsCacheTime(now);
+      }
+    } catch (error) {
+      setError(
+        "Error loading performance analytics: " +
+          (error.response?.data?.message || error.message)
+      );
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
   const updateRecordStatus = async (recordId, newStatus) => {
     try {
       setError("");
@@ -113,6 +158,12 @@ export default function AgentDashboard() {
         setSuccess('Record status updated successfully!');
         loadRecords(); // Reload records to reflect changes
         loadWorkspaceData(); // Reload workspace metrics & daily plan
+        
+        // Force update analytics metrics if loaded
+        if (activeTab === "analytics" || analyticsData) {
+          loadAnalyticsData(true);
+        }
+        
         setTimeout(() => setSuccess(''), 3000);
       }
     } catch (error) {
@@ -207,7 +258,7 @@ export default function AgentDashboard() {
   const workspaceMetrics = workspaceData?.metrics || {};
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-50 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-550 flex flex-col font-sans transition-colors duration-200">
       
       {/* Top Header */}
       <div className="bg-white/90 dark:bg-gray-900/90 border-b border-gray-200/80 dark:border-gray-800/80 sticky top-0 z-30 shadow-sm backdrop-blur-md">
@@ -221,7 +272,7 @@ export default function AgentDashboard() {
               </div>
               <div>
                 <h1 className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">Agent Console</h1>
-                <p className="text-xs font-semibold text-gray-500 dark:text-gray-450">Welcome, {agentData.name}</p>
+                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Welcome, {agentData.name}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -270,10 +321,10 @@ export default function AgentDashboard() {
         )}
 
         {/* Tab Selection Navigation */}
-        <div className="flex border-b border-gray-200 dark:border-gray-800 mb-8 self-start w-full sm:w-auto">
+        <div className="flex border-b border-gray-200 dark:border-gray-800 mb-8 self-start w-full sm:w-auto overflow-x-auto scrollbar-none">
           <button
             onClick={() => setActiveTab("workspace")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeTab === "workspace"
                 ? "border-green-600 text-green-700 dark:text-green-450"
                 : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -286,7 +337,7 @@ export default function AgentDashboard() {
           </button>
           <button
             onClick={() => setActiveTab("tasks")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeTab === "tasks"
                 ? "border-green-600 text-green-700 dark:text-green-455"
                 : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -296,6 +347,19 @@ export default function AgentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
             </svg>
             Task Queue ({records.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("analytics")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "analytics"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z" />
+            </svg>
+            Performance Analytics
           </button>
         </div>
 
@@ -315,7 +379,7 @@ export default function AgentDashboard() {
                 <>
                   {/* Total Tasks */}
                   <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
-                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Assigned Tasks</span>
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Assigned Tasks</span>
                     <span className="text-2xl font-black text-blue-600 dark:text-blue-450 block mt-2">
                       {workspaceMetrics.totalTasks ?? 0}
                     </span>
@@ -323,7 +387,7 @@ export default function AgentDashboard() {
 
                   {/* Completed Tasks */}
                   <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
-                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Completed</span>
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Completed</span>
                     <span className="text-2xl font-black text-emerald-600 dark:text-emerald-450 block mt-2">
                       {workspaceMetrics.completedTasks ?? 0}
                     </span>
@@ -331,17 +395,17 @@ export default function AgentDashboard() {
 
                   {/* Pending Tasks */}
                   <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
-                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Pending</span>
-                    <span className="text-2xl font-black text-yellow-600 dark:text-yellow-450 block mt-2">
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Pending</span>
+                    <span className="text-2xl font-black text-yellow-600 dark:text-yellow-455 block mt-2">
                       {workspaceMetrics.pendingTasks ?? 0}
                     </span>
                   </div>
 
                   {/* SLA Overdue */}
                   <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
-                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">SLA Overdue</span>
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">SLA Overdue</span>
                     <span className={`text-2xl font-black block mt-2 ${
-                      (workspaceMetrics.overdueTasks ?? 0) > 0 ? "text-rose-600 dark:text-rose-450 animate-pulse" : "text-gray-400 dark:text-gray-600"
+                      (workspaceMetrics.overdueTasks ?? 0) > 0 ? "text-rose-600 dark:text-rose-450 animate-pulse" : "text-gray-450 dark:text-gray-600"
                     }`}>
                       {workspaceMetrics.overdueTasks ?? 0}
                     </span>
@@ -349,9 +413,9 @@ export default function AgentDashboard() {
 
                   {/* Critical Tasks */}
                   <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
-                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Critical</span>
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Critical</span>
                     <span className={`text-2xl font-black block mt-2 ${
-                      (workspaceMetrics.criticalTasks ?? 0) > 0 ? "text-purple-600 dark:text-purple-400 font-black" : "text-gray-400 dark:text-gray-600"
+                      (workspaceMetrics.criticalTasks ?? 0) > 0 ? "text-purple-600 dark:text-purple-400 font-black" : "text-gray-455 dark:text-gray-600"
                     }`}>
                       {workspaceMetrics.criticalTasks ?? 0}
                     </span>
@@ -499,7 +563,7 @@ export default function AgentDashboard() {
                       <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
                     ))}
                     {overdueTasks.length === 0 && (
-                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-505 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-550 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
                         No overdue tasks
                       </div>
                     )}
@@ -509,7 +573,7 @@ export default function AgentDashboard() {
                 {/* Critical Column */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                    <span className="text-xs font-extrabold text-gray-505 uppercase tracking-wider">Critical Priority</span>
+                    <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Critical Priority</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 border border-purple-100 dark:border-purple-900/20">{criticalTasks.length}</span>
                   </div>
                   <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
@@ -517,7 +581,7 @@ export default function AgentDashboard() {
                       <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
                     ))}
                     {criticalTasks.length === 0 && (
-                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-505 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-550 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
                         No critical tasks
                       </div>
                     )}
@@ -527,7 +591,7 @@ export default function AgentDashboard() {
                 {/* Due Soon Column */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                    <span className="text-xs font-extrabold text-gray-505 uppercase tracking-wider">Due Soon</span>
+                    <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Due Soon</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/20">{dueSoonTasks.length}</span>
                   </div>
                   <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
@@ -535,7 +599,7 @@ export default function AgentDashboard() {
                       <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
                     ))}
                     {dueSoonTasks.length === 0 && (
-                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-505 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-550 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
                         No tasks due soon
                       </div>
                     )}
@@ -545,7 +609,7 @@ export default function AgentDashboard() {
                 {/* Remaining Queue Column */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                    <span className="text-xs font-extrabold text-gray-550 uppercase tracking-wider">Remaining Queue</span>
+                    <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Remaining Queue</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-900/20">{remainingTasks.length}</span>
                   </div>
                   <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
@@ -579,20 +643,20 @@ export default function AgentDashboard() {
                         <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Phone</th>
                         <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Priority</th>
                         <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Due Date</th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">SLA Status</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-505 uppercase tracking-wider">SLA Status</th>
                         <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Escalation</th>
                         <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Notes</th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Status</th>
-                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Actions</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-505 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-550 uppercase tracking-wider">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-250 dark:divide-gray-800">
+                    <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
                       {filteredRecords.map((record) => (
                         <tr key={record._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-950/20 transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-gray-900 dark:text-white">
                             {record.firstName}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-550 dark:text-gray-400">
+                          <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-550 dark:text-gray-450">
                             {record.phone}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
@@ -604,7 +668,7 @@ export default function AgentDashboard() {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
                               record.slaStatus === 'overdue' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-450 border-rose-100 dark:border-rose-500/25' :
-                              record.slaStatus === 'approaching_deadline' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-450 border-amber-100 dark:border-amber-500/25' :
+                              record.slaStatus === 'approaching_deadline' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-455 border-amber-100 dark:border-amber-500/25' :
                               'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/25'
                             }`}>
                               {record.slaStatus ? record.slaStatus.replace('_', ' ') : 'on track'}
@@ -633,7 +697,7 @@ export default function AgentDashboard() {
                               id={`table-status-select-${record._id}`}
                               value={record.status}
                               onChange={(e) => updateRecordStatus(record._id || record.id, e.target.value)}
-                              className="text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 bg-gray-50 dark:bg-gray-950 text-gray-850 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
+                              className="text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 bg-gray-50 dark:bg-gray-955 text-gray-850 dark:text-gray-205 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
                             >
                               <option value="pending">Pending</option>
                               <option value="in-progress">In Progress</option>
@@ -655,6 +719,106 @@ export default function AgentDashboard() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab Contents: Performance Analytics */}
+        {activeTab === "analytics" && (
+          <div className="space-y-6 animate-in fade-in duration-300 text-left">
+            {/* Today's Scorecard Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <ProductivityScoreCard 
+                score={analyticsData?.productivityScore?.score || 0}
+                grade={analyticsData?.productivityScore?.grade || "D"}
+                percentile={analyticsData?.ranking?.percentile || 0}
+                rank={analyticsData?.ranking?.rank || 0}
+                totalAgents={analyticsData?.ranking?.totalAgents || 1}
+                loading={analyticsLoading}
+              />
+              <SLAMetricsCard 
+                compliance={analyticsData?.slaMetrics?.slaCompliance ?? 100}
+                onTime={analyticsData?.slaMetrics?.onTimeCompleted || 0}
+                late={analyticsData?.slaMetrics?.lateCompleted || 0}
+                loading={analyticsLoading}
+              />
+              <ResolutionMetricsCard 
+                average={analyticsData?.resolutionMetrics?.avgResolutionTime || 0}
+                fastest={analyticsData?.resolutionMetrics?.fastestResolution || 0}
+                slowest={analyticsData?.resolutionMetrics?.slowestResolution || 0}
+                loading={analyticsLoading}
+              />
+            </div>
+
+            {/* Performance Trend Chart */}
+            <PerformanceTrendChart 
+              weeklyData={analyticsData?.weeklyTrend || []}
+              monthlyData={analyticsData?.monthlyTrend || []}
+              loading={analyticsLoading}
+            />
+
+            {/* Split row: Insights & Ranking details */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2">
+                <ProductivityInsights 
+                  slaCompliance={analyticsData?.slaMetrics?.slaCompliance ?? 100}
+                  completionRate={analyticsData?.completionMetrics?.completionRate || 0}
+                  rank={analyticsData?.ranking?.rank || 0}
+                  averageResolutionTime={analyticsData?.resolutionMetrics?.avgResolutionTime || 0}
+                  loading={analyticsLoading}
+                />
+              </div>
+
+              {/* Team Ranking Summary Box */}
+              <div className="lg:col-span-1">
+                <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-sm flex flex-col h-full justify-between transition-all duration-300">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-extrabold text-gray-800 dark:text-gray-200 uppercase tracking-wider flex items-center gap-2">
+                      <svg className="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                      Ranking Summary
+                    </h3>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
+                      Your standing in the team workspace division.
+                    </p>
+                  </div>
+
+                  {analyticsLoading ? (
+                    <div className="py-6 space-y-2">
+                      <div className="h-4 w-32 bg-gray-100 dark:bg-gray-850 animate-pulse rounded" />
+                      <div className="h-4 w-24 bg-gray-100 dark:bg-gray-850 animate-pulse rounded" />
+                    </div>
+                  ) : (
+                    <div className="my-6 space-y-4">
+                      <div className="p-4 bg-indigo-50/20 dark:bg-indigo-950/10 rounded-2xl border border-indigo-100/30 dark:border-indigo-900/10 text-center">
+                        <span className="text-[10px] font-black text-indigo-650 dark:text-indigo-400 uppercase tracking-wider block">Division Position</span>
+                        <span className="text-3xl font-black text-indigo-600 dark:text-indigo-450 block mt-1.5">
+                          Rank #{analyticsData?.ranking?.rank || 0}
+                        </span>
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold mt-1 block">
+                          Out of {analyticsData?.ranking?.totalAgents || 1} Active Members
+                        </span>
+                      </div>
+
+                      <div className="space-y-2 text-xs font-semibold text-gray-650 dark:text-gray-400">
+                        <div className="flex justify-between items-center">
+                          <span>Percentile standing</span>
+                          <span className="text-gray-900 dark:text-white font-extrabold">Top {100 - (analyticsData?.ranking?.percentile || 0)}%</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span>Division Average completion</span>
+                          <span className="text-gray-900 dark:text-white font-extrabold">{analyticsData?.completionMetrics?.completionRate || 0}%</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[10px] text-gray-500 dark:text-gray-550 font-bold italic tracking-wide text-center leading-relaxed">
+                    Division standing computes score ratios every 5 minutes dynamically.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
