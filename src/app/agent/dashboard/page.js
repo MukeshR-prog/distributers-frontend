@@ -10,15 +10,27 @@ import QuickActionsPanel from "../../../components/tasks/QuickActionsPanel";
 import TaskQueueCard from "../../../components/tasks/TaskQueueCard";
 import ThemeToggle from "../../../components/common/ThemeToggle";
 
+// Import new Workspace components
+import AgentWorkspaceHeader from "../../../components/agent/AgentWorkspaceHeader";
+import DailyPlanCard from "../../../components/agent/DailyPlanCard";
+import AgentRankCard from "../../../components/agent/AgentRankCard";
+import ProductivityDashboard from "../../../components/agent/ProductivityDashboard";
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [agentData, setAgentData] = useState(null);
   const [records, setRecords] = useState([]);
   const [summaryData, setSummaryData] = useState(null);
+  const [workspaceData, setWorkspaceData] = useState(null);
   
+  // Navigation tab state
+  const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks"
+
+  // Tasks search & filters
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [activeQuickFilter, setActiveQuickFilter] = useState("all"); // "all" | "critical" | "overdue"
@@ -38,8 +50,9 @@ export default function AgentDashboard() {
     axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
     setAgentData(user);
 
-    // Load agent records
+    // Load data
     loadRecords();
+    loadWorkspaceData();
   }, [router]);
 
   const loadRecords = async () => {
@@ -62,6 +75,25 @@ export default function AgentDashboard() {
     }
   };
 
+  const loadWorkspaceData = async () => {
+    setWorkspaceLoading(true);
+    try {
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/agent-workspace/workspace`
+      );
+      if (response.data.success) {
+        setWorkspaceData(response.data);
+      }
+    } catch (error) {
+      setError(
+        "Error loading workspace analytics: " +
+          (error.response?.data?.message || error.message)
+      );
+    } finally {
+      setWorkspaceLoading(false);
+    }
+  };
+
   const updateRecordStatus = async (recordId, newStatus) => {
     try {
       setError("");
@@ -80,6 +112,7 @@ export default function AgentDashboard() {
       if (response.data.success) {
         setSuccess('Record status updated successfully!');
         loadRecords(); // Reload records to reflect changes
+        loadWorkspaceData(); // Reload workspace metrics & daily plan
         setTimeout(() => setSuccess(''), 3000);
       }
     } catch (error) {
@@ -108,6 +141,7 @@ export default function AgentDashboard() {
       setSearchTerm(lastActiveRecord.firstName);
       setStatusFilter("all");
       setActiveQuickFilter("all");
+      setActiveTab("tasks"); // Switch to Tasks tab to view task card
       setSuccess(`Resumed active task for ${lastActiveRecord.firstName}!`);
       setTimeout(() => setSuccess(''), 3000);
     }
@@ -164,11 +198,13 @@ export default function AgentDashboard() {
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center font-sans">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-green-600 mx-auto"></div>
-          <p className="mt-4 text-sm font-semibold text-gray-500 dark:text-gray-400">Loading dashboard...</p>
+          <p className="mt-4 text-sm font-semibold text-gray-550 dark:text-gray-450">Loading dashboard...</p>
         </div>
       </div>
     );
   }
+
+  const workspaceMetrics = workspaceData?.metrics || {};
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-50 flex flex-col font-sans transition-colors duration-200">
@@ -185,7 +221,7 @@ export default function AgentDashboard() {
               </div>
               <div>
                 <h1 className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">Agent Console</h1>
-                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Welcome, {agentData.name}</p>
+                <p className="text-xs font-semibold text-gray-500 dark:text-gray-450">Welcome, {agentData.name}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -233,288 +269,392 @@ export default function AgentDashboard() {
           </div>
         )}
 
-        {/* Workload Summary Metric Board */}
-        <AgentWorkloadSummary
-          total={summaryData?.total}
-          pending={summaryData?.pending}
-          inProgress={summaryData?.inProgress}
-          completed={summaryData?.completed}
-          failed={summaryData?.failed}
-          slaStats={summaryData?.slaStats}
-          loading={loading}
-        />
+        {/* Tab Selection Navigation */}
+        <div className="flex border-b border-gray-200 dark:border-gray-800 mb-8 self-start w-full sm:w-auto">
+          <button
+            onClick={() => setActiveTab("workspace")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === "workspace"
+                ? "border-green-600 text-green-700 dark:text-green-450"
+                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>
+            Workspace Overview
+          </button>
+          <button
+            onClick={() => setActiveTab("tasks")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === "tasks"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+            </svg>
+            Task Queue ({records.length})
+          </button>
+        </div>
 
-        {/* Quick Actions Panel */}
-        <QuickActionsPanel
-          activeFilter={activeQuickFilter}
-          onFilterChange={setActiveQuickFilter}
-          onResumeLastActive={handleResumeLastActive}
-          hasLastActive={!!lastActiveRecord}
-        />
+        {/* Tab Contents: Workspace */}
+        {activeTab === "workspace" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            {/* Workspace Welcome Banner */}
+            <AgentWorkspaceHeader user={workspaceData?.user || agentData} />
 
-        {/* Filters and Search Bar */}
-        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm mb-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex-1 max-w-lg">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search by name, phone, or notes..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/15 focus:border-green-500 bg-gray-50/50 dark:bg-gray-950 text-gray-900 dark:text-white transition-all duration-200"
+            {/* KPI Cards Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              {workspaceLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="h-28 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl animate-pulse" />
+                ))
+              ) : (
+                <>
+                  {/* Total Tasks */}
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Assigned Tasks</span>
+                    <span className="text-2xl font-black text-blue-600 dark:text-blue-450 block mt-2">
+                      {workspaceMetrics.totalTasks ?? 0}
+                    </span>
+                  </div>
+
+                  {/* Completed Tasks */}
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Completed</span>
+                    <span className="text-2xl font-black text-emerald-600 dark:text-emerald-450 block mt-2">
+                      {workspaceMetrics.completedTasks ?? 0}
+                    </span>
+                  </div>
+
+                  {/* Pending Tasks */}
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Pending</span>
+                    <span className="text-2xl font-black text-yellow-600 dark:text-yellow-450 block mt-2">
+                      {workspaceMetrics.pendingTasks ?? 0}
+                    </span>
+                  </div>
+
+                  {/* SLA Overdue */}
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">SLA Overdue</span>
+                    <span className={`text-2xl font-black block mt-2 ${
+                      (workspaceMetrics.overdueTasks ?? 0) > 0 ? "text-rose-600 dark:text-rose-450 animate-pulse" : "text-gray-400 dark:text-gray-600"
+                    }`}>
+                      {workspaceMetrics.overdueTasks ?? 0}
+                    </span>
+                  </div>
+
+                  {/* Critical Tasks */}
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all">
+                    <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-wider block">Critical</span>
+                    <span className={`text-2xl font-black block mt-2 ${
+                      (workspaceMetrics.criticalTasks ?? 0) > 0 ? "text-purple-600 dark:text-purple-400 font-black" : "text-gray-400 dark:text-gray-600"
+                    }`}>
+                      {workspaceMetrics.criticalTasks ?? 0}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Split cards grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2">
+                <DailyPlanCard 
+                  tasks={workspaceData?.dailyPlan || []} 
+                  onStatusChange={updateRecordStatus}
+                  loading={workspaceLoading}
                 />
-                <svg className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
+              </div>
+              <div className="lg:col-span-1">
+                <AgentRankCard 
+                  ranking={workspaceData?.ranking || {}} 
+                  completionRate={workspaceMetrics.completionRate || 0}
+                  loading={workspaceLoading}
+                />
               </div>
             </div>
 
-            <div className="flex items-center gap-4 w-full md:w-auto">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="flex-1 md:flex-none text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-2.5 bg-gray-50/50 dark:bg-gray-950 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
-              >
-                <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="in-progress">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-
-              <button
-                onClick={loadRecords}
-                disabled={loading}
-                className="px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Refresh Queue
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* View Switcher Controls */}
-        <div className="flex justify-between items-center mb-6">
-          <div className="flex p-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm">
-            <button
-              onClick={() => setViewMode("queue")}
-              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === "queue"
-                  ? "bg-gray-100 dark:bg-gray-850 text-gray-900 dark:text-white"
-                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-              }`}
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-              Priority Queue
-            </button>
-            <button
-              onClick={() => setViewMode("table")}
-              className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === "table"
-                  ? "bg-gray-100 dark:bg-gray-850 text-gray-900 dark:text-white"
-                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-              }`}
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4h8m-8 8h8M3 6h3m12 0h3m-9-3v18" />
-              </svg>
-              Record List Table
-            </button>
-          </div>
-        </div>
-
-        {/* Priority Board Columns */}
-        {viewMode === "queue" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 animate-in fade-in duration-300">
-            {/* Overdue Column */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Overdue Tasks</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-100 dark:border-rose-900/20">{overdueTasks.length}</span>
-              </div>
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
-                {overdueTasks.map(record => (
-                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
-                ))}
-                {overdueTasks.length === 0 && (
-                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-500 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
-                    No overdue tasks
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Critical Column */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Critical Priority</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 border border-purple-100 dark:border-purple-900/20">{criticalTasks.length}</span>
-              </div>
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
-                {criticalTasks.map(record => (
-                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
-                ))}
-                {criticalTasks.length === 0 && (
-                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-500 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
-                    No critical tasks
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Due Soon Column */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Due Soon</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/20">{dueSoonTasks.length}</span>
-              </div>
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
-                {dueSoonTasks.map(record => (
-                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
-                ))}
-                {dueSoonTasks.length === 0 && (
-                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-500 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
-                    No tasks due soon
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Remaining Queue Column */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
-                <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Remaining Queue</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-900/20">{remainingTasks.length}</span>
-              </div>
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
-                {remainingTasks.map(record => (
-                  <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
-                ))}
-                {remainingTasks.length === 0 && (
-                  <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-550 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
-                    Queue is empty
-                  </div>
-                )}
-              </div>
-            </div>
+            {/* Weekly Productivity Charts */}
+            <ProductivityDashboard 
+              history={workspaceData?.productivityHistory || []} 
+              loading={workspaceLoading}
+            />
           </div>
         )}
 
-        {/* Standard Records Table View */}
-        {viewMode === "table" && (
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl overflow-hidden shadow-sm animate-in fade-in duration-300">
-            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/50">
-              <h2 className="text-sm font-extrabold text-gray-900 dark:text-white uppercase tracking-wider">
-                Assigned Records ({filteredRecords.length})
-              </h2>
+        {/* Tab Contents: Tasks */}
+        {activeTab === "tasks" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            {/* Workload Summary Metric Board */}
+            <AgentWorkloadSummary
+              total={summaryData?.total}
+              pending={summaryData?.pending}
+              inProgress={summaryData?.inProgress}
+              completed={summaryData?.completed}
+              failed={summaryData?.failed}
+              slaStats={summaryData?.slaStats}
+              loading={loading}
+            />
+
+            {/* Quick Actions Panel */}
+            <QuickActionsPanel
+              activeFilter={activeQuickFilter}
+              onFilterChange={setActiveQuickFilter}
+              onResumeLastActive={handleResumeLastActive}
+              hasLastActive={!!lastActiveRecord}
+            />
+
+            {/* Filters and Search Bar */}
+            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm mb-6">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="flex-1 max-w-lg">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Search by name, phone, or notes..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full pl-9 pr-4 py-2.5 text-xs font-semibold border border-gray-200 dark:border-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/15 focus:border-green-500 bg-gray-50/50 dark:bg-gray-950 text-gray-900 dark:text-white transition-all duration-200"
+                    />
+                    <svg className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 w-full md:w-auto">
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="flex-1 md:flex-none text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-2.5 bg-gray-50/50 dark:bg-gray-950 text-gray-850 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="pending">Pending</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+
+                  <button
+                    onClick={loadRecords}
+                    disabled={loading}
+                    className="px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Refresh Queue
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-850">
-                <thead className="bg-gray-50 dark:bg-gray-950/40">
-                  <tr>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Name
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Phone
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Priority
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Due Date
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      SLA Status
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Escalation
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Notes
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
-                  {filteredRecords.map((record) => (
-                    <tr key={record._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-950/20 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-gray-900 dark:text-white">
-                        {record.firstName}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-550 dark:text-gray-400">
-                        {record.phone}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <PriorityBadge priority={record.priority} />
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <DueDateIndicator dueDate={record.dueDate} />
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
-                          record.slaStatus === 'overdue' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-450 border-rose-100 dark:border-rose-500/25' :
-                          record.slaStatus === 'approaching_deadline' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-450 border-amber-100 dark:border-amber-500/25' :
-                          'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/25'
-                        }`}>
-                          {record.slaStatus ? record.slaStatus.replace('_', ' ') : 'on track'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {record.escalationLevel ? (
-                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-red-500/10 text-red-550 border border-red-500/25 tracking-wider">
-                            {record.escalationLevel.replace('_', ' ')}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400 dark:text-gray-500 text-xs italic font-semibold">-</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-xs text-gray-500 dark:text-gray-400 max-w-xs truncate">
-                        {record.notes}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${getStatusColor(record.status)}`}>
-                          {record.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold">
-                        <label htmlFor={`table-status-select-${record._id}`} className="sr-only">Update Status</label>
-                        <select
-                          id={`table-status-select-${record._id}`}
-                          value={record.status}
-                          onChange={(e) => updateRecordStatus(record._id || record.id, e.target.value)}
-                          className="text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 bg-gray-50 dark:bg-gray-950 text-gray-850 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
-                        >
-                          <option value="pending">Pending</option>
-                          <option value="in-progress">In Progress</option>
-                          <option value="completed">Completed</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredRecords.length === 0 && (
-                    <tr>
-                      <td colSpan="9" className="px-6 py-12 text-center text-xs font-semibold text-gray-400 dark:text-gray-500">
-                        No records match the filter/search criteria.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            {/* View Switcher Controls */}
+            <div className="flex justify-between items-center mb-6">
+              <div className="flex p-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm">
+                <button
+                  onClick={() => setViewMode("queue")}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === "queue"
+                      ? "bg-gray-100 dark:bg-gray-850 text-gray-900 dark:text-white"
+                      : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                  Priority Queue
+                </button>
+                <button
+                  onClick={() => setViewMode("table")}
+                  className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === "table"
+                      ? "bg-gray-100 dark:bg-gray-850 text-gray-900 dark:text-white"
+                      : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4h8m-8 8h8M3 6h3m12 0h3m-9-3v18" />
+                  </svg>
+                  Record List Table
+                </button>
+              </div>
             </div>
+
+            {/* Priority Board Columns */}
+            {viewMode === "queue" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 animate-in fade-in duration-300">
+                {/* Overdue Column */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">Overdue Tasks</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-100 dark:border-rose-900/20">{overdueTasks.length}</span>
+                  </div>
+                  <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                    {overdueTasks.map(record => (
+                      <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                    ))}
+                    {overdueTasks.length === 0 && (
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-505 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                        No overdue tasks
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Critical Column */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <span className="text-xs font-extrabold text-gray-505 uppercase tracking-wider">Critical Priority</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 border border-purple-100 dark:border-purple-900/20">{criticalTasks.length}</span>
+                  </div>
+                  <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                    {criticalTasks.map(record => (
+                      <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                    ))}
+                    {criticalTasks.length === 0 && (
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-505 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                        No critical tasks
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Due Soon Column */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <span className="text-xs font-extrabold text-gray-505 uppercase tracking-wider">Due Soon</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/20">{dueSoonTasks.length}</span>
+                  </div>
+                  <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                    {dueSoonTasks.map(record => (
+                      <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                    ))}
+                    {dueSoonTasks.length === 0 && (
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-505 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                        No tasks due soon
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Remaining Queue Column */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 pb-3">
+                    <span className="text-xs font-extrabold text-gray-550 uppercase tracking-wider">Remaining Queue</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-900/20">{remainingTasks.length}</span>
+                  </div>
+                  <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
+                    {remainingTasks.map(record => (
+                      <TaskQueueCard key={record._id} record={record} onStatusChange={updateRecordStatus} />
+                    ))}
+                    {remainingTasks.length === 0 && (
+                      <div className="text-center py-10 text-xs font-semibold text-gray-400 dark:text-gray-550 border border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
+                        Queue is empty
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Standard Records Table View */}
+            {viewMode === "table" && (
+              <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl overflow-hidden shadow-sm animate-in fade-in duration-300">
+                <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/50">
+                  <h2 className="text-sm font-extrabold text-gray-900 dark:text-white uppercase tracking-wider">
+                    Assigned Records ({filteredRecords.length})
+                  </h2>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-850">
+                    <thead className="bg-gray-50 dark:bg-gray-950/40">
+                      <tr>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Name</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Phone</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Priority</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Due Date</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">SLA Status</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Escalation</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Notes</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-3.5 text-left text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-250 dark:divide-gray-800">
+                      {filteredRecords.map((record) => (
+                        <tr key={record._id} className="hover:bg-gray-50/50 dark:hover:bg-gray-950/20 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-gray-900 dark:text-white">
+                            {record.firstName}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold text-gray-550 dark:text-gray-400">
+                            {record.phone}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <PriorityBadge priority={record.priority} />
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <DueDateIndicator dueDate={record.dueDate} />
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${
+                              record.slaStatus === 'overdue' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-450 border-rose-100 dark:border-rose-500/25' :
+                              record.slaStatus === 'approaching_deadline' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-450 border-amber-100 dark:border-amber-500/25' :
+                              'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/25'
+                            }`}>
+                              {record.slaStatus ? record.slaStatus.replace('_', ' ') : 'on track'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {record.escalationLevel ? (
+                              <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-red-500/10 text-red-550 border border-red-500/25 tracking-wider">
+                                {record.escalationLevel.replace('_', ' ')}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400 dark:text-gray-500 text-xs italic font-semibold">-</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-xs text-gray-550 dark:text-gray-400 max-w-xs truncate">
+                            {record.notes}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${getStatusColor(record.status)}`}>
+                              {record.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-xs font-semibold">
+                            <label htmlFor={`table-status-select-${record._id}`} className="sr-only">Update Status</label>
+                            <select
+                              id={`table-status-select-${record._id}`}
+                              value={record.status}
+                              onChange={(e) => updateRecordStatus(record._id || record.id, e.target.value)}
+                              className="text-xs font-bold border border-gray-200 dark:border-gray-800 rounded-xl px-2.5 py-1.5 bg-gray-50 dark:bg-gray-950 text-gray-850 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500/10 cursor-pointer"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="in-progress">In Progress</option>
+                              <option value="completed">Completed</option>
+                              <option value="cancelled">Cancelled</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredRecords.length === 0 && (
+                        <tr>
+                          <td colSpan="9" className="px-6 py-12 text-center text-xs font-semibold text-gray-400 dark:text-gray-500">
+                            No records match the filter/search criteria.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

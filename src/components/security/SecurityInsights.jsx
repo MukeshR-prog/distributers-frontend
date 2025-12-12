@@ -65,9 +65,9 @@ export default function SecurityInsights({ alerts = [], recommendations = [], on
 
           <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
             {alerts.length > 0 ? (
-              alerts.map((alert) => (
+              alerts.map((alert, idx) => (
                 <div
-                  key={alert.id}
+                  key={`${alert.id || alert.title}-${idx}`}
                   className="p-4 bg-gray-50/50 dark:bg-gray-950/40 border border-gray-150 dark:border-gray-800/80 rounded-xl flex items-start gap-3 hover:border-gray-300 dark:hover:border-gray-700 transition-colors"
                 >
                   <div className="mt-0.5">
@@ -109,9 +109,9 @@ export default function SecurityInsights({ alerts = [], recommendations = [], on
 
           <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1">
             {recommendations.length > 0 ? (
-              recommendations.map((rec) => (
+              recommendations.map((rec, idx) => (
                 <div
-                  key={rec.id}
+                  key={`${rec.id || rec.title}-${idx}`}
                   className="p-4 bg-gray-50/50 dark:bg-gray-950/40 border border-gray-150 dark:border-gray-800/80 rounded-xl flex items-start gap-3 hover:border-gray-300 dark:hover:border-gray-700 transition-colors"
                 >
                   <div className="mt-0.5 p-1.5 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-lg">
