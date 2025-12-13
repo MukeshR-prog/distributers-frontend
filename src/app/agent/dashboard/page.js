@@ -72,6 +72,7 @@ export default function AgentDashboard() {
     if (activeTab === "analytics") {
       loadAnalyticsData();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   const loadRecords = async () => {
