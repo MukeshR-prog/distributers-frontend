@@ -18,10 +18,9 @@ import ProductivityDashboard from "../../../components/agent/ProductivityDashboa
 
 // Import analytics components
 import ProductivityScoreCard from "../../../components/agent-analytics/ProductivityScoreCard";
-import SLAMetricsCard from "../../../components/agent-analytics/SLAMetricsCard";
-import ResolutionMetricsCard from "../../../components/agent-analytics/ResolutionMetricsCard";
-import PerformanceTrendChart from "../../../components/agent-analytics/PerformanceTrendChart";
-import ProductivityInsights from "../../../components/agent-analytics/ProductivityInsights";
+import ProductivityBreakdown from "../../../components/agent-analytics/ProductivityBreakdown";
+import AnalyticsToolbar from "../../../components/agent-analytics/AnalyticsToolbar";
+import AnalyticsEmptyState from "../../../components/agent-analytics/AnalyticsEmptyState";
 
 export default function AgentDashboard() {
   const router = useRouter();
@@ -41,6 +40,9 @@ export default function AgentDashboard() {
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks" | "analytics"
+
+  // Roadmap toggle state
+  const [showComingSoon, setShowComingSoon] = useState(false);
 
   // Tasks search & filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -116,9 +118,58 @@ export default function AgentDashboard() {
 
   const loadAnalyticsData = async (force = false) => {
     const now = Date.now();
-    // 5-minute cache bypass check
-    if (!force && analyticsData && (now - analyticsCacheTime < 5 * 60 * 1000)) {
-      return; // Use cached state
+    const cacheKey = "agent_analytics_cache";
+    const cacheTTL = 5 * 60 * 1000; // 5 minutes
+
+    // Background refresh helper
+    const refreshInBg = async () => {
+      try {
+        const response = await axios.get(
+          `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/agent-workspace/analytics`
+        );
+        if (response.data.success) {
+          const tick = Date.now();
+          setAnalyticsData(response.data);
+          setAnalyticsCacheTime(tick);
+          if (typeof window !== "undefined") {
+            try {
+              window.sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: tick, data: response.data }));
+            } catch (e) {
+              console.warn("Failed to write to sessionStorage:", e);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Background metrics refresh failed:", err.message);
+      }
+    };
+
+    // Load from cache first if state is empty
+    if (!force && !analyticsData && typeof window !== "undefined") {
+      try {
+        const cachedStr = window.sessionStorage.getItem(cacheKey);
+        if (cachedStr) {
+          const parsed = JSON.parse(cachedStr);
+          if (parsed && parsed.timestamp && parsed.data) {
+            setAnalyticsData(parsed.data);
+            setAnalyticsCacheTime(parsed.timestamp);
+
+            const isExpired = now - parsed.timestamp >= cacheTTL;
+            if (isExpired) {
+              // Refresh in background if expired
+              refreshInBg();
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("sessionStorage read failed:", e);
+      }
+    }
+
+    // Skip network request if state exists and is still valid
+    if (!force && analyticsData && (now - analyticsCacheTime < cacheTTL)) {
+      return;
     }
 
     setAnalyticsLoading(true);
@@ -129,6 +180,13 @@ export default function AgentDashboard() {
       if (response.data.success) {
         setAnalyticsData(response.data);
         setAnalyticsCacheTime(now);
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: now, data: response.data }));
+          } catch (e) {
+            console.warn("Failed to write to sessionStorage:", e);
+          }
+        }
       }
     } catch (error) {
       setError(
@@ -726,100 +784,88 @@ export default function AgentDashboard() {
         {/* Tab Contents: Performance Analytics */}
         {activeTab === "analytics" && (
           <div className="space-y-6 animate-in fade-in duration-300 text-left">
-            {/* Today's Scorecard Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <ProductivityScoreCard 
-                score={analyticsData?.productivityScore?.score || 0}
-                grade={analyticsData?.productivityScore?.grade || "D"}
-                percentile={analyticsData?.ranking?.percentile || 0}
-                rank={analyticsData?.ranking?.rank || 0}
-                totalAgents={analyticsData?.ranking?.totalAgents || 1}
-                loading={analyticsLoading}
-              />
-              <SLAMetricsCard 
-                compliance={analyticsData?.slaMetrics?.slaCompliance ?? 100}
-                onTime={analyticsData?.slaMetrics?.onTimeCompleted || 0}
-                late={analyticsData?.slaMetrics?.lateCompleted || 0}
-                loading={analyticsLoading}
-              />
-              <ResolutionMetricsCard 
-                average={analyticsData?.resolutionMetrics?.avgResolutionTime || 0}
-                fastest={analyticsData?.resolutionMetrics?.fastestResolution || 0}
-                slowest={analyticsData?.resolutionMetrics?.slowestResolution || 0}
-                loading={analyticsLoading}
-              />
-            </div>
-
-            {/* Performance Trend Chart */}
-            <PerformanceTrendChart 
-              weeklyData={analyticsData?.weeklyTrend || []}
-              monthlyData={analyticsData?.monthlyTrend || []}
+            <AnalyticsToolbar
+              onRefresh={() => loadAnalyticsData(true)}
               loading={analyticsLoading}
+              lastUpdated={analyticsCacheTime}
             />
 
-            {/* Split row: Insights & Ranking details */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2">
-                <ProductivityInsights 
-                  slaCompliance={analyticsData?.slaMetrics?.slaCompliance ?? 100}
-                  completionRate={analyticsData?.completionMetrics?.completionRate || 0}
-                  rank={analyticsData?.ranking?.rank || 0}
-                  averageResolutionTime={analyticsData?.resolutionMetrics?.avgResolutionTime || 0}
-                  loading={analyticsLoading}
-                />
-              </div>
-
-              {/* Team Ranking Summary Box */}
-              <div className="lg:col-span-1">
-                <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl p-6 shadow-sm flex flex-col h-full justify-between transition-all duration-300">
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-extrabold text-gray-800 dark:text-gray-200 uppercase tracking-wider flex items-center gap-2">
-                      <svg className="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                      </svg>
-                      Ranking Summary
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
-                      Your standing in the team workspace division.
-                    </p>
+            {(records.length === 0 || records.filter(r => r.status === "completed").length === 0) ? (
+              <AnalyticsEmptyState onGoToTasks={() => setActiveTab("tasks")} />
+            ) : (
+              <div className="space-y-6">
+                {/* Score Card and Breakdown Responsive Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+                  <div className="lg:col-span-1">
+                    <ProductivityScoreCard
+                      score={analyticsData?.productivity?.score || 0}
+                      grade={analyticsData?.productivity?.grade || "D"}
+                      loading={analyticsLoading}
+                    />
                   </div>
+                  <div className="lg:col-span-2">
+                    <ProductivityBreakdown
+                      completionMetrics={analyticsData?.completionMetrics}
+                      slaMetrics={analyticsData?.slaMetrics}
+                      resolutionMetrics={analyticsData?.resolutionMetrics}
+                      loading={analyticsLoading}
+                    />
+                  </div>
+                </div>
 
-                  {analyticsLoading ? (
-                    <div className="py-6 space-y-2">
-                      <div className="h-4 w-32 bg-gray-100 dark:bg-gray-850 animate-pulse rounded" />
-                      <div className="h-4 w-24 bg-gray-100 dark:bg-gray-850 animate-pulse rounded" />
-                    </div>
-                  ) : (
-                    <div className="my-6 space-y-4">
-                      <div className="p-4 bg-indigo-50/20 dark:bg-indigo-950/10 rounded-2xl border border-indigo-100/30 dark:border-indigo-900/10 text-center">
-                        <span className="text-[10px] font-black text-indigo-650 dark:text-indigo-400 uppercase tracking-wider block">Division Position</span>
-                        <span className="text-3xl font-black text-indigo-600 dark:text-indigo-450 block mt-1.5">
-                          Rank #{analyticsData?.ranking?.rank || 0}
-                        </span>
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold mt-1 block">
-                          Out of {analyticsData?.ranking?.totalAgents || 1} Active Members
-                        </span>
+                {/* Collapsed Coming Soon Section */}
+                <div className="bg-white/50 dark:bg-gray-900/50 border border-gray-200/80 dark:border-gray-800/80 rounded-3xl p-5 shadow-sm">
+                  <button
+                    onClick={() => setShowComingSoon(!showComingSoon)}
+                    className="flex justify-between items-center w-full text-xs font-black uppercase tracking-wider text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition-colors focus:outline-none cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                      Coming Soon (Future Roadmap Expansion)
+                    </span>
+                    <span>{showComingSoon ? "▼ Collapse" : "▲ Expand"}</span>
+                  </button>
+
+                  {showComingSoon && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5 animate-in slide-in-from-top-2 duration-300">
+                      {/* Weekly Trends */}
+                      <div className="bg-white/40 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group opacity-75 hover:opacity-100 transition-opacity">
+                        <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Weekly Trends</span>
+                        <span className="text-sm font-bold text-gray-850 dark:text-white block mt-2">Historical Analytics</span>
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold block mt-1">Visualize task completion metrics over time.</span>
+                        <span className="absolute bottom-2 right-2 text-[8px] font-black text-green-600 dark:text-green-450 uppercase tracking-widest border border-green-500/20 px-1.5 py-0.5 rounded">Roadmap</span>
                       </div>
 
-                      <div className="space-y-2 text-xs font-semibold text-gray-650 dark:text-gray-400">
-                        <div className="flex justify-between items-center">
-                          <span>Percentile standing</span>
-                          <span className="text-gray-900 dark:text-white font-extrabold">Top {100 - (analyticsData?.ranking?.percentile || 0)}%</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span>Division Average completion</span>
-                          <span className="text-gray-900 dark:text-white font-extrabold">{analyticsData?.completionMetrics?.completionRate || 0}%</span>
-                        </div>
+                      {/* Team Ranking */}
+                      <div className="bg-white/40 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group opacity-75 hover:opacity-100 transition-opacity">
+                        <span className="text-[10px] font-black text-gray-400 dark:text-gray-550 uppercase tracking-wider block">Team Ranking</span>
+                        <span className="text-sm font-bold text-gray-850 dark:text-white block mt-2">Leaderboards</span>
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold block mt-1">Compare performance scores with workspace peers.</span>
+                        <span className="absolute bottom-2 right-2 text-[8px] font-black text-green-600 dark:text-green-455 uppercase tracking-widest border border-green-500/20 px-1.5 py-0.5 rounded">Roadmap</span>
+                      </div>
+
+                      {/* AI Coaching */}
+                      <div className="bg-white/40 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group opacity-75 hover:opacity-100 transition-opacity">
+                        <span className="text-[10px] font-black text-gray-400 dark:text-gray-555 uppercase tracking-wider block">AI Coaching</span>
+                        <span className="text-sm font-bold text-gray-850 dark:text-white block mt-2">Personal Advisor</span>
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-semibold block mt-1">Get custom suggestions and optimization recommendations.</span>
+                        <span className="absolute bottom-2 right-2 text-[8px] font-black text-green-600 dark:text-green-455 uppercase tracking-widest border border-green-500/20 px-1.5 py-0.5 rounded">Roadmap</span>
+                      </div>
+
+                      {/* Achievements */}
+                      <div className="bg-white/40 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group opacity-75 hover:opacity-100 transition-opacity">
+                        <span className="text-[10px] font-black text-gray-400 dark:text-gray-555 uppercase tracking-wider block">Achievements</span>
+                        <span className="text-sm font-bold text-gray-850 dark:text-white block mt-2">Milestones & Badges</span>
+                        <span className="text-[10px] text-gray-400 dark:text-gray-550 font-semibold block mt-1">Unlock badges as you complete tasks and hit metrics.</span>
+                        <span className="absolute bottom-2 right-2 text-[8px] font-black text-green-600 dark:text-green-455 uppercase tracking-widest border border-green-500/20 px-1.5 py-0.5 rounded">Roadmap</span>
                       </div>
                     </div>
                   )}
-
-                  <p className="text-[10px] text-gray-500 dark:text-gray-550 font-bold italic tracking-wide text-center leading-relaxed">
-                    Division standing computes score ratios every 5 minutes dynamically.
-                  </p>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
