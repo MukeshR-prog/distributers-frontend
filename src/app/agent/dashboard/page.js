@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
+import dynamic from "next/dynamic";
 import PriorityBadge from "../../../components/tasks/PriorityBadge";
 import DueDateIndicator from "../../../components/tasks/DueDateIndicator";
 import AgentWorkloadSummary from "../../../components/tasks/AgentWorkloadSummary";
@@ -21,6 +22,12 @@ import ProductivityScoreCard from "../../../components/agent-analytics/Productiv
 import ProductivityBreakdown from "../../../components/agent-analytics/ProductivityBreakdown";
 import AnalyticsToolbar from "../../../components/agent-analytics/AnalyticsToolbar";
 import AnalyticsEmptyState from "../../../components/agent-analytics/AnalyticsEmptyState";
+
+// Dynamic imports for heavy analytics panels
+const RankingCard = dynamic(() => import("../../../components/agent-analytics/RankingCard"), { ssr: false });
+const PerformanceTrendChart = dynamic(() => import("../../../components/agent-analytics/PerformanceTrendChart"), { ssr: false });
+const ImprovementInsights = dynamic(() => import("../../../components/agent-analytics/ImprovementInsights"), { ssr: false });
+const PersonalBestCard = dynamic(() => import("../../../components/agent-analytics/PersonalBestCard"), { ssr: false });
 
 export default function AgentDashboard() {
   const router = useRouter();
@@ -175,7 +182,7 @@ export default function AgentDashboard() {
     setAnalyticsLoading(true);
     try {
       const response = await axios.get(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/agent-workspace/analytics`
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/agent-workspace/analytics${force ? "?refresh=true" : ""}`
       );
       if (response.data.success) {
         setAnalyticsData(response.data);
@@ -794,12 +801,17 @@ export default function AgentDashboard() {
               <AnalyticsEmptyState onGoToTasks={() => setActiveTab("tasks")} />
             ) : (
               <div className="space-y-6">
-                {/* Score Card and Breakdown Responsive Grid */}
+                {/* Score Card, Ranking, and Breakdown Responsive Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-                  <div className="lg:col-span-1">
+                  <div className="lg:col-span-1 flex flex-col gap-6">
                     <ProductivityScoreCard
                       score={analyticsData?.productivity?.score || 0}
                       grade={analyticsData?.productivity?.grade || "D"}
+                      loading={analyticsLoading}
+                    />
+                    <RankingCard
+                      ranking={analyticsData?.ranking}
+                      score={analyticsData?.productivity?.score || 0}
                       loading={analyticsLoading}
                     />
                   </div>
@@ -808,6 +820,27 @@ export default function AgentDashboard() {
                       completionMetrics={analyticsData?.completionMetrics}
                       slaMetrics={analyticsData?.slaMetrics}
                       resolutionMetrics={analyticsData?.resolutionMetrics}
+                      loading={analyticsLoading}
+                    />
+                  </div>
+                </div>
+
+                {/* Bottom Section: Trend Chart and Insights/Achievements */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+                  <div className="lg:col-span-2">
+                    <PerformanceTrendChart
+                      weeklyData={analyticsData?.weeklyTrend || []}
+                      monthlyData={analyticsData?.monthlyTrend || []}
+                      loading={analyticsLoading}
+                    />
+                  </div>
+                  <div className="lg:col-span-1 flex flex-col gap-6">
+                    <ImprovementInsights
+                      improvement={analyticsData?.improvement}
+                      loading={analyticsLoading}
+                    />
+                    <PersonalBestCard
+                      personalBests={analyticsData?.personalBests}
                       loading={analyticsLoading}
                     />
                   </div>
