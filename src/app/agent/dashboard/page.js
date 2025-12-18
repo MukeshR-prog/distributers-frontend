@@ -44,6 +44,9 @@ const StreakTracker = dynamic(() => import("../../../components/agent-achievemen
 const AchievementGrid = dynamic(() => import("../../../components/agent-achievements/AchievementGrid"), { ssr: false });
 const RewardsTimeline = dynamic(() => import("../../../components/agent-achievements/RewardsTimeline"), { ssr: false });
 const AchievementProgress = dynamic(() => import("../../../components/agent-achievements/AchievementProgress"), { ssr: false });
+const SeasonLeaderboard = dynamic(() => import("../../../components/agent-achievements/SeasonLeaderboard"), { ssr: false });
+const MissionTracker = dynamic(() => import("../../../components/agent-achievements/MissionTracker"), { ssr: false });
+const RewardStore = dynamic(() => import("../../../components/agent-achievements/RewardStore"), { ssr: false });
 
 export default function AgentDashboard() {
   const router = useRouter();
@@ -68,6 +71,7 @@ export default function AgentDashboard() {
   const [achievementsData, setAchievementsData] = useState([]);
   const [milestonesData, setMilestonesData] = useState([]);
   const [gamificationLoading, setGamificationLoading] = useState(false);
+  const [achievementsSubTab, setAchievementsSubTab] = useState("progress");
 
   // Client-side analytics response cache timestamp
   const [analyticsCacheTime, setAnalyticsCacheTime] = useState(0);
@@ -1152,17 +1156,22 @@ export default function AgentDashboard() {
               />
             </div>
           </div>
-        )}
-
-        {/* Tab Contents: Achievements & Badges */}
+        )}        {/* Tab Contents: Achievements & Badges */}
         {activeTab === "achievements" && (
           <div className="space-y-6 animate-in fade-in duration-300">
             {/* Header Toolbar */}
             <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-gray-200 dark:border-gray-800 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h2 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                  Agent Gamification Center
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider">
+                    Agent Gamification Center
+                  </h2>
+                  {gamificationData?.selectedTitle && (
+                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-violet-100 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 tracking-wider border border-violet-200/20">
+                      {gamificationData.selectedTitle}
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-gray-400 dark:text-gray-550 font-semibold mt-1">
                   Rise through tiers, complete milestones, and unlock points.
                 </p>
@@ -1179,54 +1188,111 @@ export default function AgentDashboard() {
               </button>
             </div>
 
-            {/* Grid Layout for Level Card, Streaks, and Progress */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-              <div className="lg:col-span-1">
-                <AgentLevelCard
-                  level={gamificationData?.level}
-                  levelName={gamificationData?.levelName}
-                  xp={gamificationData?.xp}
-                  xpProgressPercent={gamificationData?.xpProgressPercent}
-                  points={gamificationData?.points}
-                  loading={gamificationLoading}
-                />
-              </div>
-
-              <div className="lg:col-span-1">
-                <StreakTracker
-                  currentStreak={gamificationData?.currentStreak}
-                  longestStreak={gamificationData?.longestStreak}
-                  weeklyData={analyticsData?.weeklyTrend || []}
-                  loading={gamificationLoading}
-                />
-              </div>
-
-              <div className="lg:col-span-1">
-                <AchievementProgress
-                  achievements={achievementsData}
-                  loading={gamificationLoading}
-                />
-              </div>
+            {/* Sub-tab Selection Navigation within Achievements */}
+            <div className="flex border-b border-gray-200 dark:border-gray-800 mb-6 self-start w-full sm:w-auto overflow-x-auto scrollbar-none">
+              {["progress", "challenges", "leaderboard", "store"].map((subTab) => (
+                <button
+                  key={subTab}
+                  onClick={() => setAchievementsSubTab(subTab)}
+                  className={`py-3 px-5 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                    achievementsSubTab === subTab
+                      ? "border-green-600 text-green-700 dark:text-green-455"
+                      : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                  }`}
+                >
+                  {subTab === "progress"
+                    ? "My Badges & Progress"
+                    : subTab === "challenges"
+                    ? "Daily/Weekly Missions"
+                    : subTab === "leaderboard"
+                    ? "Seasonal Rankings"
+                    : "Virtual Rewards Store"}
+                </button>
+              ))}
             </div>
 
-            {/* Achievements Grid & Rewards timeline */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-              <div className="lg:col-span-2 space-y-4 text-left">
-                <h3 className="text-xs font-black text-gray-550 uppercase tracking-widest pl-1">
-                  Unlocked Badges & Progress
-                </h3>
-                <AchievementGrid
-                  achievements={achievementsData}
-                  loading={gamificationLoading}
-                />
-              </div>
+            {/* Theme container overlay if user equipped a theme */}
+            <div className={
+              gamificationData?.selectedTheme?.toLowerCase().includes("emerald")
+                ? "ring-2 ring-emerald-500/30 shadow-emerald-500/5 rounded-3xl p-3 bg-emerald-500/[0.01]"
+                : gamificationData?.selectedTheme?.toLowerCase().includes("indigo")
+                ? "ring-2 ring-indigo-500/30 shadow-indigo-500/5 rounded-3xl p-3 bg-indigo-500/[0.01]"
+                : gamificationData?.selectedTheme?.toLowerCase().includes("fuchsia")
+                ? "ring-2 ring-fuchsia-500/30 shadow-fuchsia-500/5 rounded-3xl p-3 bg-fuchsia-500/[0.01]"
+                : ""
+            }>
+              {/* Conditional Sub-tabs Rendering */}
+              {achievementsSubTab === "progress" && (
+                <div className="space-y-6">
+                  {/* Grid Layout for Level Card, Streaks, and Progress */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+                    <div className="lg:col-span-1">
+                      <AgentLevelCard
+                        level={gamificationData?.level}
+                        levelName={gamificationData?.levelName}
+                        xp={gamificationData?.xp}
+                        xpProgressPercent={gamificationData?.xpProgressPercent}
+                        points={gamificationData?.points}
+                        loading={gamificationLoading}
+                      />
+                    </div>
 
-              <div className="lg:col-span-1">
-                <RewardsTimeline
-                  milestones={milestonesData}
-                  loading={gamificationLoading}
-                />
-              </div>
+                    <div className="lg:col-span-1">
+                      <StreakTracker
+                        currentStreak={gamificationData?.currentStreak}
+                        longestStreak={gamificationData?.longestStreak}
+                        weeklyData={analyticsData?.weeklyTrend || []}
+                        loading={gamificationLoading}
+                      />
+                    </div>
+
+                    <div className="lg:col-span-1">
+                      <AchievementProgress
+                        achievements={achievementsData}
+                        loading={gamificationLoading}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Achievements Grid & Rewards timeline */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                    <div className="lg:col-span-2 space-y-4 text-left">
+                      <h3 className="text-xs font-black text-gray-550 uppercase tracking-widest pl-1">
+                        Unlocked Badges & Progress
+                      </h3>
+                      <AchievementGrid
+                        achievements={achievementsData}
+                        loading={gamificationLoading}
+                      />
+                    </div>
+
+                    <div className="lg:col-span-1">
+                      <RewardsTimeline
+                        milestones={milestonesData}
+                        loading={gamificationLoading}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {achievementsSubTab === "challenges" && (
+                <div className="animate-in fade-in duration-300">
+                  <MissionTracker />
+                </div>
+              )}
+
+              {achievementsSubTab === "leaderboard" && (
+                <div className="animate-in fade-in duration-300">
+                  <SeasonLeaderboard currentUserId={agentData?._id} />
+                </div>
+              )}
+
+              {achievementsSubTab === "store" && (
+                <div className="animate-in fade-in duration-300">
+                  <RewardStore onProfileUpdate={loadGamificationData} />
+                </div>
+              )}
             </div>
           </div>
         )}

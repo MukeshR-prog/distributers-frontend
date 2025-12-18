@@ -107,6 +107,36 @@ const getActivityStyle = (type) => {
           </svg>
         )
       };
+    case "REWARD_REDEEMED":
+      return {
+        bg: "bg-amber-50 dark:bg-amber-955/20 border-amber-100 dark:border-amber-900/30",
+        text: "text-amber-600 dark:text-amber-500",
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+          </svg>
+        )
+      };
+    case "CHALLENGE_COMPLETED":
+      return {
+        bg: "bg-sky-50 dark:bg-sky-955/20 border-sky-100 dark:border-sky-900/30",
+        text: "text-sky-600 dark:text-sky-400",
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        )
+      };
+    case "LEADERBOARD_WINNER":
+      return {
+        bg: "bg-yellow-50 dark:bg-yellow-955/20 border-yellow-100 dark:border-yellow-900/30",
+        text: "text-yellow-600 dark:text-yellow-500",
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M12 14a2 2 0 110-4 2 2 0 010 4z" />
+          </svg>
+        )
+      };
     default:
       return {
         bg: "bg-gray-50 dark:bg-gray-950/20 border-gray-100 dark:border-gray-900/30",
@@ -174,6 +204,24 @@ const getLogMessage = (activity) => {
       return (
         <span>
           Agent <strong>{actor}</strong> active streak extended to <span className="text-amber-600 dark:text-amber-400 font-extrabold">{metadata?.streakCount} Days</span>!
+        </span>
+      );
+    case "REWARD_REDEEMED":
+      return (
+        <span>
+          Agent <strong>{actor}</strong> redeemed reward: <span className="text-amber-650 dark:text-amber-400 font-extrabold">"{metadata?.rewardTitle}"</span> (-{metadata?.costPoints} PTS)
+        </span>
+      );
+    case "CHALLENGE_COMPLETED":
+      return (
+        <span>
+          Agent <strong>{actor}</strong> completed mission: <span className="text-sky-600 dark:text-sky-400 font-extrabold">"{metadata?.challengeTitle}"</span> (+{metadata?.pointsReward} PTS)
+        </span>
+      );
+    case "LEADERBOARD_WINNER":
+      return (
+        <span>
+          🏆 Agent <strong>{actor}</strong> won {metadata?.seasonName || "Season"} at Rank <span className="font-extrabold text-yellow-600 dark:text-yellow-400">#{metadata?.rank}</span> with score of <span className="font-bold">{metadata?.score}</span>! (+{metadata?.pointsReward} PTS)
         </span>
       );
     default:
