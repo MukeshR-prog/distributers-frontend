@@ -77,6 +77,36 @@ const getActivityStyle = (type) => {
           </svg>
         )
       };
+    case "ACHIEVEMENT_UNLOCKED":
+      return {
+        bg: "bg-violet-50 dark:bg-violet-955/20 border-violet-100 dark:border-violet-900/30",
+        text: "text-violet-600 dark:text-violet-400",
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5a2 2 0 10-2 2h2zm0 0h4m-8 0H4a2 2 0 00-2 2v3a2 2 0 002 2h4m8-11H20a2 2 0 012 2v3a2 2 0 01-2 2h-4m-11 0h14" />
+          </svg>
+        )
+      };
+    case "LEVEL_UP":
+      return {
+        bg: "bg-emerald-50 dark:bg-emerald-955/20 border-emerald-100 dark:border-emerald-900/30",
+        text: "text-emerald-600 dark:text-emerald-450",
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+          </svg>
+        )
+      };
+    case "STREAK_CREATED":
+      return {
+        bg: "bg-amber-50 dark:bg-amber-955/20 border-amber-100 dark:border-amber-900/30",
+        text: "text-amber-600 dark:text-amber-400",
+        icon: (
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.657 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+          </svg>
+        )
+      };
     default:
       return {
         bg: "bg-gray-50 dark:bg-gray-950/20 border-gray-100 dark:border-gray-900/30",
@@ -126,6 +156,24 @@ const getLogMessage = (activity) => {
       return (
         <span>
           Agent <strong>{metadata?.agentName || actor}</strong> marked record <span className="font-semibold">"{metadata?.firstName}"</span> as <span className={`font-bold uppercase ${metadata?.status === "completed" ? "text-green-600 dark:text-green-400" : metadata?.status === "failed" ? "text-red-500" : "text-yellow-600"}`}>{metadata?.status}</span>
+        </span>
+      );
+    case "ACHIEVEMENT_UNLOCKED":
+      return (
+        <span>
+          Agent <strong>{actor}</strong> unlocked achievement: <span className="text-violet-600 dark:text-violet-400 font-extrabold">"{metadata?.achievementTitle}"</span> (+{metadata?.pointsReward} PTS)
+        </span>
+      );
+    case "LEVEL_UP":
+      return (
+        <span>
+          Agent <strong>{actor}</strong> leveled up to <span className="text-emerald-600 dark:text-emerald-450 font-extrabold">Level {metadata?.newLevel}</span>! (+{metadata?.pointsAwarded} PTS level bonus)
+        </span>
+      );
+    case "STREAK_CREATED":
+      return (
+        <span>
+          Agent <strong>{actor}</strong> active streak extended to <span className="text-amber-600 dark:text-amber-400 font-extrabold">{metadata?.streakCount} Days</span>!
         </span>
       );
     default:
