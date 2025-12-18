@@ -38,6 +38,13 @@ const GoalPlanner = dynamic(() => import("../../../components/agent-ai/GoalPlann
 const CoachingTimeline = dynamic(() => import("../../../components/agent-ai/CoachingTimeline"), { ssr: false });
 const CoachingImpactCard = dynamic(() => import("../../../components/agent-ai/CoachingImpactCard"), { ssr: false });
 
+// Dynamic imports for achievements panels
+const AgentLevelCard = dynamic(() => import("../../../components/agent-achievements/AgentLevelCard"), { ssr: false });
+const StreakTracker = dynamic(() => import("../../../components/agent-achievements/StreakTracker"), { ssr: false });
+const AchievementGrid = dynamic(() => import("../../../components/agent-achievements/AchievementGrid"), { ssr: false });
+const RewardsTimeline = dynamic(() => import("../../../components/agent-achievements/RewardsTimeline"), { ssr: false });
+const AchievementProgress = dynamic(() => import("../../../components/agent-achievements/AchievementProgress"), { ssr: false });
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -56,11 +63,17 @@ export default function AgentDashboard() {
   const [coachingHistory, setCoachingHistory] = useState([]);
   const [coachingLoading, setCoachingLoading] = useState(false);
 
+  // Gamification state variables
+  const [gamificationData, setGamificationData] = useState(null);
+  const [achievementsData, setAchievementsData] = useState([]);
+  const [milestonesData, setMilestonesData] = useState([]);
+  const [gamificationLoading, setGamificationLoading] = useState(false);
+
   // Client-side analytics response cache timestamp
   const [analyticsCacheTime, setAnalyticsCacheTime] = useState(0);
 
   // Navigation tab state
-  const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks" | "analytics" | "coaching"
+  const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks" | "analytics" | "coaching" | "achievements"
 
   // Roadmap toggle state
   const [showComingSoon, setShowComingSoon] = useState(false);
@@ -101,6 +114,8 @@ export default function AgentDashboard() {
       if (!analyticsData) {
         loadAnalyticsData();
       }
+    } else if (activeTab === "achievements") {
+      loadGamificationData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
@@ -282,6 +297,39 @@ export default function AgentDashboard() {
         "Error updating recommendation action: " +
           (error.response?.data?.message || error.message)
       );
+    }
+  };
+
+  const loadGamificationData = async () => {
+    setGamificationLoading(true);
+    try {
+      const [profileRes, achievementsRes, rewardsRes] = await Promise.all([
+        axios.get(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/gamification/profile`),
+        axios.get(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/gamification/achievements`),
+        axios.get(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/gamification/rewards`)
+      ]);
+
+      if (profileRes.data.success) {
+        setGamificationData(profileRes.data);
+      }
+      if (achievementsRes.data.success) {
+        setAchievementsData(achievementsRes.data.achievements || []);
+      }
+      if (rewardsRes.data.success) {
+        setMilestonesData(rewardsRes.data.milestones || []);
+      }
+
+      // Ensure metrics are preloaded for trend data dependencies
+      if (!analyticsData) {
+        loadAnalyticsData();
+      }
+    } catch (error) {
+      setError(
+        "Error loading gamification progress: " +
+          (error.response?.data?.message || error.message)
+      );
+    } finally {
+      setGamificationLoading(false);
     }
   };
 
@@ -519,6 +567,19 @@ export default function AgentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
             </svg>
             Coaching Insights
+          </button>
+          <button
+            onClick={() => setActiveTab("achievements")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "achievements"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-gray-300"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5a2 2 0 10-2 2h2zm0 0h4m-8 0H4a2 2 0 00-2 2v3a2 2 0 002 2h4m8-11H20a2 2 0 012 2v3a2 2 0 01-2 2h-4m-11 0h14" />
+            </svg>
+            Achievements & Badges
           </button>
         </div>
 
@@ -1089,6 +1150,83 @@ export default function AgentDashboard() {
                 history={coachingHistory}
                 loading={coachingLoading}
               />
+            </div>
+          </div>
+        )}
+
+        {/* Tab Contents: Achievements & Badges */}
+        {activeTab === "achievements" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            {/* Header Toolbar */}
+            <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-gray-200 dark:border-gray-800 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-wider">
+                  Agent Gamification Center
+                </h2>
+                <p className="text-xs text-gray-400 dark:text-gray-550 font-semibold mt-1">
+                  Rise through tiers, complete milestones, and unlock points.
+                </p>
+              </div>
+              <button
+                onClick={loadGamificationData}
+                disabled={gamificationLoading}
+                className="px-4 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-gray-200 dark:disabled:bg-gray-850 disabled:text-gray-400 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Sync Progression
+              </button>
+            </div>
+
+            {/* Grid Layout for Level Card, Streaks, and Progress */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+              <div className="lg:col-span-1">
+                <AgentLevelCard
+                  level={gamificationData?.level}
+                  levelName={gamificationData?.levelName}
+                  xp={gamificationData?.xp}
+                  xpProgressPercent={gamificationData?.xpProgressPercent}
+                  points={gamificationData?.points}
+                  loading={gamificationLoading}
+                />
+              </div>
+
+              <div className="lg:col-span-1">
+                <StreakTracker
+                  currentStreak={gamificationData?.currentStreak}
+                  longestStreak={gamificationData?.longestStreak}
+                  weeklyData={analyticsData?.weeklyTrend || []}
+                  loading={gamificationLoading}
+                />
+              </div>
+
+              <div className="lg:col-span-1">
+                <AchievementProgress
+                  achievements={achievementsData}
+                  loading={gamificationLoading}
+                />
+              </div>
+            </div>
+
+            {/* Achievements Grid & Rewards timeline */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              <div className="lg:col-span-2 space-y-4 text-left">
+                <h3 className="text-xs font-black text-gray-550 uppercase tracking-widest pl-1">
+                  Unlocked Badges & Progress
+                </h3>
+                <AchievementGrid
+                  achievements={achievementsData}
+                  loading={gamificationLoading}
+                />
+              </div>
+
+              <div className="lg:col-span-1">
+                <RewardsTimeline
+                  milestones={milestonesData}
+                  loading={gamificationLoading}
+                />
+              </div>
             </div>
           </div>
         )}
