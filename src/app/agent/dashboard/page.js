@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import dynamic from "next/dynamic";
+import { io } from "socket.io-client";
 import PriorityBadge from "../../../components/tasks/PriorityBadge";
 import DueDateIndicator from "../../../components/tasks/DueDateIndicator";
 import AgentWorkloadSummary from "../../../components/tasks/AgentWorkloadSummary";
@@ -48,6 +49,9 @@ const SeasonLeaderboard = dynamic(() => import("../../../components/agent-achiev
 const MissionTracker = dynamic(() => import("../../../components/agent-achievements/MissionTracker"), { ssr: false });
 const RewardStore = dynamic(() => import("../../../components/agent-achievements/RewardStore"), { ssr: false });
 
+// Dynamic import for Collaboration Hub
+const CollaborationHub = dynamic(() => import("../../../components/collaboration/CollaborationHub"), { ssr: false });
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -79,6 +83,9 @@ export default function AgentDashboard() {
   // Navigation tab state
   const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks" | "analytics" | "coaching" | "achievements"
 
+  // Socket.io instance state
+  const [socket, setSocket] = useState(null);
+
   // Roadmap toggle state
   const [showComingSoon, setShowComingSoon] = useState(false);
 
@@ -106,6 +113,53 @@ export default function AgentDashboard() {
     loadRecords();
     loadWorkspaceData();
   }, [router]);
+
+  // Initialize socket connection when agent data is ready
+  useEffect(() => {
+    if (!agentData) return;
+
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+    const socketInstance = io(backendUrl, {
+      transports: ["websocket", "polling"],
+      autoConnect: true
+    });
+
+    socketInstance.on("connect", () => {
+      socketInstance.emit("join", {
+        userId: agentData._id,
+        role: agentData.role || "agent"
+      });
+      socketInstance.emit("presence-change", {
+        userId: agentData._id,
+        status: "online",
+        activeWorkspace: "Workspace Overview"
+      });
+    });
+
+    setSocket(socketInstance);
+
+    return () => {
+      socketInstance.disconnect();
+    };
+  }, [agentData]);
+
+  // Sync presence location on the server when activeTab changes
+  useEffect(() => {
+    if (socket && agentData) {
+      let workspaceName = "Dashboard";
+      if (activeTab === "workspace") workspaceName = "Workspace Overview";
+      else if (activeTab === "tasks") workspaceName = "Task Queue";
+      else if (activeTab === "analytics") workspaceName = "Performance Analytics";
+      else if (activeTab === "coaching") workspaceName = "Coaching Insights";
+      else if (activeTab === "achievements") workspaceName = "Achievements & Badges";
+      else if (activeTab === "collaboration") workspaceName = "Collaboration Hub";
+
+      socket.emit("presence-change", {
+        userId: agentData._id,
+        activeWorkspace: workspaceName
+      });
+    }
+  }, [activeTab, socket, agentData]);
 
   // Hook to fetch analytics details when switching to analytics tab
   useEffect(() => {
@@ -584,6 +638,19 @@ export default function AgentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5a2 2 0 10-2 2h2zm0 0h4m-8 0H4a2 2 0 00-2 2v3a2 2 0 002 2h4m8-11H20a2 2 0 012 2v3a2 2 0 01-2 2h-4m-11 0h14" />
             </svg>
             Achievements & Badges
+          </button>
+          <button
+            onClick={() => setActiveTab("collaboration")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "collaboration"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-gray-300"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            Collaboration Hub
           </button>
         </div>
 
@@ -1294,6 +1361,17 @@ export default function AgentDashboard() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Tab Contents: Collaboration Hub */}
+        {activeTab === "collaboration" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <CollaborationHub
+              socket={socket}
+              currentUserId={agentData?._id}
+              currentUserName={agentData?.name}
+            />
           </div>
         )}
 
