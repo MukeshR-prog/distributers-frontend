@@ -52,6 +52,9 @@ const RewardStore = dynamic(() => import("../../../components/agent-achievements
 // Dynamic import for Collaboration Hub
 const CollaborationHub = dynamic(() => import("../../../components/collaboration/CollaborationHub"), { ssr: false });
 
+// Dynamic import for Copilot Workspace
+const CopilotWorkspace = dynamic(() => import("../../../components/copilot/CopilotWorkspace"), { ssr: false });
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -153,6 +156,7 @@ export default function AgentDashboard() {
       else if (activeTab === "coaching") workspaceName = "Coaching Insights";
       else if (activeTab === "achievements") workspaceName = "Achievements & Badges";
       else if (activeTab === "collaboration") workspaceName = "Collaboration Hub";
+      else if (activeTab === "copilot") workspaceName = "AI Copilot Assistant";
 
       socket.emit("presence-change", {
         userId: agentData._id,
@@ -450,6 +454,15 @@ export default function AgentDashboard() {
     }
   };
 
+  const handleNavigateTab = useCallback((tab, name = "") => {
+    setActiveTab(tab);
+    if (name) {
+      setSearchTerm(name);
+      setStatusFilter("all");
+      setActiveQuickFilter("all");
+    }
+  }, []);
+
   // Filters based on search term, status filter, and quick actions filters
   const filteredRecords = useMemo(() => {
     return records.filter((record) => {
@@ -644,13 +657,26 @@ export default function AgentDashboard() {
             className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeTab === "collaboration"
                 ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-gray-300"
+                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-gray-300"
             }`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
             Collaboration Hub
+          </button>
+          <button
+            onClick={() => setActiveTab("copilot")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "copilot"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-gray-300"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+            </svg>
+            AI Copilot
           </button>
         </div>
 
@@ -1371,6 +1397,16 @@ export default function AgentDashboard() {
               socket={socket}
               currentUserId={agentData?._id}
               currentUserName={agentData?.name}
+            />
+          </div>
+        )}
+
+        {/* Tab Contents: AI Copilot */}
+        {activeTab === "copilot" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <CopilotWorkspace
+              onNavigateTab={handleNavigateTab}
+              agentData={agentData}
             />
           </div>
         )}
