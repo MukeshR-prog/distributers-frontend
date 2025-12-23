@@ -29,6 +29,8 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizFeedback, setQuizFeedback] = useState(null);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
+  const [developmentPlan, setDevelopmentPlan] = useState(null);
+  const [regeneratingPlan, setRegeneratingPlan] = useState(false);
 
   const fetchLearningData = async () => {
     setLoading(true);
@@ -37,9 +39,13 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
       const token = localStorage.getItem("token") || "";
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const [pathsRes, statsRes] = await Promise.all([
+      const [pathsRes, statsRes, planRes] = await Promise.all([
         axios.get("/api/learning/paths", { headers }),
-        axios.get("/api/learning/progress", { headers })
+        axios.get("/api/learning/progress", { headers }),
+        axios.get("/api/learning/development-plan", { headers }).catch(e => {
+          console.warn("Failed to fetch plan:", e);
+          return { data: { success: false } };
+        })
       ]);
 
       if (pathsRes.data.success) {
@@ -48,11 +54,30 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
       if (statsRes.data.success) {
         setStats(statsRes.data);
       }
+      if (planRes && planRes.data.plan) {
+        setDevelopmentPlan(planRes.data.plan);
+      }
     } catch (err) {
       console.error("Error fetching learning data:", err);
       setError(err.response?.data?.message || "Failed to fetch learning path data.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRegeneratePlan = async () => {
+    setRegeneratingPlan(true);
+    try {
+      const token = localStorage.getItem("token") || "";
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post("/api/learning/regenerate-plan", {}, { headers });
+      if (res.data.success) {
+        setDevelopmentPlan(res.data.plan);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to regenerate development plan.");
+    } finally {
+      setRegeneratingPlan(false);
     }
   };
 
@@ -546,6 +571,9 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
               completedPathsCount={stats.certifications?.length || 0}
               userLevel={stats.level || 1}
               productivityScore={stats.productivityScore || 0}
+              developmentPlan={developmentPlan}
+              regeneratingPlan={regeneratingPlan}
+              onRegeneratePlan={handleRegeneratePlan}
             />
           )}
         </>
