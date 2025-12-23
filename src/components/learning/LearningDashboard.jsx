@@ -7,7 +7,7 @@ import LearningProgressCard from "./LearningProgressCard";
 import CertificationCard from "./CertificationCard";
 import CareerGrowthPanel from "./CareerGrowthPanel";
 
-export default function LearningDashboard({ onProfileUpdate }) {
+export default function LearningDashboard({ onProfileUpdate, aiRecommendations = [] }) {
   const [paths, setPaths] = useState([]);
   const [stats, setStats] = useState({
     totalStartedPaths: 0,
@@ -271,6 +271,46 @@ export default function LearningDashboard({ onProfileUpdate }) {
 
                   {/* Right Column: Path cards listing */}
                   <div className="lg:col-span-2">
+                    {aiRecommendations && aiRecommendations.length > 0 && (
+                      <div className="bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-500/20 rounded-3xl p-5 mb-6 shadow-sm">
+                        <div className="flex items-center gap-2 mb-3">
+                          <span className="text-lg">🎯</span>
+                          <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                            AI Learning Recommendations
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-3">
+                          {aiRecommendations.map((rec, idx) => (
+                            <div key={idx} className="flex justify-between items-start bg-white/40 dark:bg-gray-900/40 border border-white/20 rounded-2xl p-4 gap-4">
+                              <div className="text-left">
+                                <span className="text-xs font-black text-gray-800 dark:text-white block mb-1">
+                                  Recommended Path: {rec.pathName}
+                                </span>
+                                <p className="text-xs text-gray-555 dark:text-gray-400">
+                                  {rec.reason}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right flex flex-col items-end gap-2">
+                                <span className="text-[10px] font-black uppercase bg-indigo-500/10 text-indigo-650 px-2 py-0.5 rounded border border-indigo-500/20">
+                                  {rec.metric}
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    const targetPath = paths.find(p => p.name === rec.pathName);
+                                    if (targetPath) {
+                                      handleSelectPath(targetPath);
+                                    }
+                                  }}
+                                  className="text-[11px] text-white bg-indigo-650 hover:bg-indigo-700 font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+                                >
+                                  Start Focus
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {paths.map((path) => (
                         <LearningPathCard
@@ -490,7 +530,7 @@ export default function LearningDashboard({ onProfileUpdate }) {
                     No Certificates Issued Yet
                   </h4>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-sm mx-auto">
-                    Complete all modules within a syllabus path with quiz scores >= 80% to automatically earn a verification license!
+                    Complete all modules within a syllabus path with quiz scores of at least 80% to automatically earn a verification license!
                   </p>
                 </div>
               )}

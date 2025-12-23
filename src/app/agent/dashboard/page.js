@@ -55,6 +55,9 @@ const CollaborationHub = dynamic(() => import("../../../components/collaboration
 // Dynamic import for Copilot Workspace
 const CopilotWorkspace = dynamic(() => import("../../../components/copilot/CopilotWorkspace"), { ssr: false });
 
+// Dynamic import for Learning Dashboard
+const LearningDashboard = dynamic(() => import("../../../components/learning/LearningDashboard"), { ssr: false });
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -85,6 +88,8 @@ export default function AgentDashboard() {
 
   // Navigation tab state
   const [activeTab, setActiveTab] = useState("workspace"); // "workspace" | "tasks" | "analytics" | "coaching" | "achievements"
+
+  const workspaceMetrics = useMemo(() => workspaceData?.metrics || {}, [workspaceData]);
 
   // Socket.io instance state
   const [socket, setSocket] = useState(null);
@@ -157,6 +162,7 @@ export default function AgentDashboard() {
       else if (activeTab === "achievements") workspaceName = "Achievements & Badges";
       else if (activeTab === "collaboration") workspaceName = "Collaboration Hub";
       else if (activeTab === "copilot") workspaceName = "AI Copilot Assistant";
+      else if (activeTab === "learning") workspaceName = "Learning Center";
 
       socket.emit("presence-change", {
         userId: agentData._id,
@@ -178,6 +184,11 @@ export default function AgentDashboard() {
       }
     } else if (activeTab === "achievements") {
       loadGamificationData();
+    } else if (activeTab === "learning") {
+      loadCoachingData();
+      if (!analyticsData) {
+        loadAnalyticsData();
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
@@ -443,6 +454,75 @@ export default function AgentDashboard() {
     return inProgress[0];
   }, [records]);
 
+  // AI Learning suggestions synthesis based on performance metrics and coaching weaknesses
+  const learningRecommendations = useMemo(() => {
+    const recs = [];
+    const productivity = analyticsData?.productivity?.score ?? workspaceMetrics.productivityScore ?? 100;
+    const sla = analyticsData?.slaMetrics?.slaCompliance ?? workspaceMetrics.slaCompliance ?? 100;
+    const completion = analyticsData?.completionMetrics?.completionRate ?? workspaceMetrics.completionRate ?? 100;
+    const weaknesses = coachingData?.weaknesses || [];
+
+    if (sla < 80) {
+      recs.push({
+        pathName: "SLA Excellence",
+        reason: "Your SLA Compliance is below 80%. Master warning indicators and deadline rescue protocols to prevent breaches.",
+        metric: `SLA: ${sla}%`
+      });
+    }
+
+    if (productivity < 75) {
+      recs.push({
+        pathName: "Productivity Optimization",
+        reason: "Boost your resolution score by building consistent completion habits and active streaks.",
+        metric: `PROD: ${productivity}`
+      });
+    }
+
+    if (completion < 70) {
+      recs.push({
+        pathName: "Task Management",
+        reason: "Clear pending bottlenecks by learning critical prioritization rules and queue sorting.",
+        metric: `RATE: ${completion}%`
+      });
+    }
+
+    const hasCommWeakness = weaknesses.some(w => 
+      typeof w.text === "string" 
+        ? w.text.toLowerCase().includes("communication") || w.text.toLowerCase().includes("empathy") || w.text.toLowerCase().includes("client")
+        : String(w).toLowerCase().includes("communication") || String(w).toLowerCase().includes("empathy") || String(w).toLowerCase().includes("client")
+    );
+    if (hasCommWeakness) {
+      recs.push({
+        pathName: "Customer Communication",
+        reason: "Your AI Coach identified client interaction as an improvement area. Optimize empathetic responses.",
+        metric: "AI SUGGESTED"
+      });
+    }
+
+    const hasAISuggestion = weaknesses.some(w => 
+      typeof w.text === "string" 
+        ? w.text.toLowerCase().includes("ai") || w.text.toLowerCase().includes("copilot") || w.text.toLowerCase().includes("automation")
+        : String(w).toLowerCase().includes("ai") || String(w).toLowerCase().includes("copilot") || String(w).toLowerCase().includes("automation")
+    );
+    if (hasAISuggestion) {
+      recs.push({
+        pathName: "AI Assisted Operations",
+        reason: "Leverage AI Copilot templates and workspace summaries to improve resolution speed.",
+        metric: "AI SUGGESTED"
+      });
+    }
+
+    if (recs.length === 0) {
+      recs.push({
+        pathName: "Leadership Skills",
+        reason: "Phenomenal metrics! You are ready to develop mentoring and escalation leadership skills.",
+        metric: "CAREER FOCUS"
+      });
+    }
+
+    return recs;
+  }, [analyticsData, coachingData, workspaceMetrics]);
+
   const handleResumeLastActive = () => {
     if (lastActiveRecord) {
       setSearchTerm(lastActiveRecord.firstName);
@@ -520,7 +600,7 @@ export default function AgentDashboard() {
     );
   }
 
-  const workspaceMetrics = workspaceData?.metrics || {};
+
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-550 flex flex-col font-sans transition-colors duration-200">
@@ -677,6 +757,19 @@ export default function AgentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
             </svg>
             AI Copilot
+          </button>
+          <button
+            onClick={() => setActiveTab("learning")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "learning"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-white"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.22 4 2.22V20" />
+            </svg>
+            Learning & Growth
           </button>
         </div>
 
@@ -1407,6 +1500,16 @@ export default function AgentDashboard() {
             <CopilotWorkspace
               onNavigateTab={handleNavigateTab}
               agentData={agentData}
+            />
+          </div>
+        )}
+
+        {/* Tab Contents: Learning & Growth */}
+        {activeTab === "learning" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <LearningDashboard 
+              onProfileUpdate={loadGamificationData}
+              aiRecommendations={learningRecommendations}
             />
           </div>
         )}
