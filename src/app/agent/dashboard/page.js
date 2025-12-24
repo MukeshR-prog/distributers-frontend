@@ -58,6 +58,9 @@ const CopilotWorkspace = dynamic(() => import("../../../components/copilot/Copil
 // Dynamic import for Learning Dashboard
 const LearningDashboard = dynamic(() => import("../../../components/learning/LearningDashboard"), { ssr: false });
 
+// Dynamic import for Career Growth Dashboard
+const CareerGrowthDashboard = dynamic(() => import("../../../components/career/CareerGrowthDashboard"), { ssr: false });
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -163,6 +166,7 @@ export default function AgentDashboard() {
       else if (activeTab === "collaboration") workspaceName = "Collaboration Hub";
       else if (activeTab === "copilot") workspaceName = "AI Copilot Assistant";
       else if (activeTab === "learning") workspaceName = "Learning Center";
+      else if (activeTab === "career") workspaceName = "Career Growth";
 
       socket.emit("presence-change", {
         userId: agentData._id,
@@ -770,6 +774,19 @@ export default function AgentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.22 4 2.22V20" />
             </svg>
             Learning & Growth
+          </button>
+          <button
+            onClick={() => setActiveTab("career")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "career"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-white"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+            Career Growth
           </button>
         </div>
 
@@ -1511,6 +1528,13 @@ export default function AgentDashboard() {
               onProfileUpdate={loadGamificationData}
               aiRecommendations={learningRecommendations}
             />
+          </div>
+        )}
+
+        {/* Tab Contents: Career Growth */}
+        {activeTab === "career" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <CareerGrowthDashboard />
           </div>
         )}
 
