@@ -61,6 +61,9 @@ const LearningDashboard = dynamic(() => import("../../../components/learning/Lea
 // Dynamic import for Career Growth Dashboard
 const CareerGrowthDashboard = dynamic(() => import("../../../components/career/CareerGrowthDashboard"), { ssr: false });
 
+// Dynamic import for Talent Marketplace Dashboard
+const TalentMarketplaceDashboard = dynamic(() => import("../../../components/talent/TalentMarketplaceDashboard"), { ssr: false });
+
 export default function AgentDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -167,6 +170,7 @@ export default function AgentDashboard() {
       else if (activeTab === "copilot") workspaceName = "AI Copilot Assistant";
       else if (activeTab === "learning") workspaceName = "Learning Center";
       else if (activeTab === "career") workspaceName = "Career Growth";
+      else if (activeTab === "talent") workspaceName = "Talent Marketplace";
 
       socket.emit("presence-change", {
         userId: agentData._id,
@@ -787,6 +791,19 @@ export default function AgentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
             </svg>
             Career Growth
+          </button>
+          <button
+            onClick={() => setActiveTab("talent")}
+            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "talent"
+                ? "border-green-600 text-green-700 dark:text-green-455"
+                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-white"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            Talent Marketplace
           </button>
         </div>
 
@@ -1535,6 +1552,13 @@ export default function AgentDashboard() {
         {activeTab === "career" && (
           <div className="space-y-6 animate-in fade-in duration-300">
             <CareerGrowthDashboard />
+          </div>
+        )}
+
+        {/* Tab Contents: Talent Marketplace */}
+        {activeTab === "talent" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <TalentMarketplaceDashboard />
           </div>
         )}
 
