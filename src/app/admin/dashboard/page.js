@@ -90,6 +90,11 @@ const SecurityDashboard = dynamic(() => import("../../../components/security/Sec
   loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Security Center...</div>
 });
 
+const SuccessionDashboard = dynamic(() => import("../../../components/succession/SuccessionDashboard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Succession Planning...</div>
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -1702,6 +1707,8 @@ function AdminDashboardContent() {
               ? "Workflow Automation & Scheduled Tasks"
               : activeTab === "audit"
               ? "Administrator Audit Trail"
+              : activeTab === "succession"
+              ? "Succession Planning & Leadership Pipeline"
               : "System Activity Logs"
           }
           subtitle={
@@ -1733,6 +1740,8 @@ function AdminDashboardContent() {
               ? "Configure rules to automatically handle SLA risks, overdue queues, and schedule periodic reports."
               : activeTab === "audit"
               ? "View structural database state differencing snapshots, IP access locations, and administrator action logs."
+              : activeTab === "succession"
+              ? "Identify high-potential agents, leadership pipelines, succession tiers, and career roadmaps."
               : "Track administrative updates, upload status changes, and system modifications."
           }
         />
@@ -1754,6 +1763,7 @@ function AdminDashboardContent() {
           <TabButton id="automation" label="Automation Center" count={automationRules.length > 0 ? automationRules.length : null} />
           <TabButton id="activity" label="Activity" />
           <TabButton id="audit" label="Audit Trail" count={auditTotal > 0 ? auditTotal : null} />
+          <TabButton id="succession" label="Succession Planning" />
         </div>
 
         {/* Tab Content Components */}
@@ -3366,6 +3376,12 @@ function AdminDashboardContent() {
                 </div>
               )}
             </SectionCard>
+          </div>
+        )}
+
+        {activeTab === "succession" && (
+          <div className="animate-in fade-in duration-300">
+            <SuccessionDashboard />
           </div>
         )}
       </div>
