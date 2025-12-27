@@ -95,6 +95,11 @@ const SuccessionDashboard = dynamic(() => import("../../../components/succession
   loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Succession Planning...</div>
 });
 
+const SimulationDashboard = dynamic(() => import("../../../components/simulation/SimulationDashboard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Digital Twin Simulator...</div>
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -1709,6 +1714,8 @@ function AdminDashboardContent() {
               ? "Administrator Audit Trail"
               : activeTab === "succession"
               ? "Succession Planning & Leadership Pipeline"
+              : activeTab === "simulation"
+              ? "Workforce Digital Twin & Simulator"
               : "System Activity Logs"
           }
           subtitle={
@@ -1742,6 +1749,8 @@ function AdminDashboardContent() {
               ? "View structural database state differencing snapshots, IP access locations, and administrator action logs."
               : activeTab === "succession"
               ? "Identify high-potential agents, leadership pipelines, succession tiers, and career roadmaps."
+              : activeTab === "simulation"
+              ? "Configure operational adjustments, run digital twin simulations, and forecast capacity/SLA trends."
               : "Track administrative updates, upload status changes, and system modifications."
           }
         />
@@ -1764,6 +1773,7 @@ function AdminDashboardContent() {
           <TabButton id="activity" label="Activity" />
           <TabButton id="audit" label="Audit Trail" count={auditTotal > 0 ? auditTotal : null} />
           <TabButton id="succession" label="Succession Planning" />
+          <TabButton id="simulation" label="Twin Simulation" />
         </div>
 
         {/* Tab Content Components */}
@@ -3382,6 +3392,12 @@ function AdminDashboardContent() {
         {activeTab === "succession" && (
           <div className="animate-in fade-in duration-300">
             <SuccessionDashboard />
+          </div>
+        )}
+
+        {activeTab === "simulation" && (
+          <div className="animate-in fade-in duration-300">
+            <SimulationDashboard />
           </div>
         )}
       </div>
