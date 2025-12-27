@@ -1,8 +1,11 @@
 "use client";
 
 import React from "react";
+import { useRouter, usePathname } from "next/navigation";
 
 export default function ExecutiveInsightsPanel({ insights, loading }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const data = insights || {
     weeklySummary: "System performance overview is loading...",
     keyRisks: [],
@@ -96,6 +99,15 @@ export default function ExecutiveInsightsPanel({ insights, loading }) {
             )}
           </ul>
         </div>
+      </div>
+      {/* Launch simulator button */}
+      <div className="pt-4 border-t border-gray-150/40 dark:border-gray-800/80 flex justify-end">
+        <button
+          onClick={() => router.replace(`${pathname}?tab=simulation`)}
+          className="px-4 py-2 bg-indigo-650 hover:bg-indigo-700 text-white rounded-xl font-bold text-[10px] tracking-wider uppercase transition-all cursor-pointer shadow-sm hover:shadow"
+        >
+          Verify in Twin Simulator →
+        </button>
       </div>
     </div>
   );

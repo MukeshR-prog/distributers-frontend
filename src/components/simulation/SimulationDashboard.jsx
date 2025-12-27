@@ -7,6 +7,8 @@ import ScenarioPlanner from "./ScenarioPlanner";
 import ForecastComparisonCard from "./ForecastComparisonCard";
 import SimulationResultsPanel from "./SimulationResultsPanel";
 import SimulationHistoryTable from "./SimulationHistoryTable";
+import StrategicRecommendations from "./StrategicRecommendations";
+import ScenarioRankingBoard from "./ScenarioRankingBoard";
 
 export default function SimulationDashboard() {
   const [loading, setLoading] = useState(false);
@@ -123,13 +125,13 @@ export default function SimulationDashboard() {
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/25 rounded-2xl text-xs font-black text-rose-600 dark:text-rose-450 uppercase tracking-wider">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/25 rounded-2xl text-xs font-black text-rose-600 dark:text-rose-455 uppercase tracking-wider">
           ⚠️ {error}
         </div>
       )}
 
       {success && (
-        <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl text-xs font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl text-xs font-black text-emerald-600 dark:text-emerald-450 uppercase tracking-wider">
           ✓ {success}
         </div>
       )}
@@ -150,6 +152,16 @@ export default function SimulationDashboard() {
           {results && (
             <SimulationResultsPanel results={results} />
           )}
+        </div>
+      </div>
+
+      {/* Strategic Advisor Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <StrategicRecommendations scenarios={strategicScenarios} loading={loading} />
+        </div>
+        <div className="lg:col-span-1">
+          <ScenarioRankingBoard scenarios={[...strategicScenarios, ...history]} loading={loading || historyLoading} />
         </div>
       </div>
 
