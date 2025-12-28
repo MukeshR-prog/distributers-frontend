@@ -348,7 +348,14 @@ export default function SuccessionDashboard() {
                         >
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex flex-col text-left">
-                              <span className="text-xs font-bold text-gray-900 dark:text-white">{name}</span>
+                              <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                                {name}
+                                {c.isInfluencerRecommended && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-650 dark:text-indigo-400 border border-indigo-500/20 animate-pulse">
+                                    ⚡ Lead Rec
+                                  </span>
+                                )}
+                              </span>
                               <span className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">{email}</span>
                             </div>
                           </td>
@@ -389,6 +396,8 @@ export default function SuccessionDashboard() {
             leadershipScore={selectedCandidate?.leadershipScore || 0}
             successionTier={selectedCandidate?.successionTier || "Emerging Leader"}
             readinessScore={selectedCandidate?.readinessScore || 0}
+            influenceScore={selectedCandidate?.influenceScore}
+            isInfluencerRecommended={selectedCandidate?.isInfluencerRecommended}
           />
           <LeadershipDevelopmentPlan 
             candidate={selectedCandidate} 

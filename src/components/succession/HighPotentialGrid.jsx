@@ -53,8 +53,13 @@ export default function HighPotentialGrid({ candidates = [], onSelectCandidate }
                     </span>
                   </div>
 
-                  <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                  <h4 className="text-sm font-bold text-gray-900 dark:text-white truncate flex items-center gap-1.5">
                     {name}
+                    {c.isInfluencerRecommended && (
+                      <span className="inline-flex items-center px-1 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-650 dark:text-indigo-400 border border-indigo-500/20" title="High network influence recommendation">
+                        ⚡ Lead Rec
+                      </span>
+                    )}
                   </h4>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate mb-1">
                     {email}

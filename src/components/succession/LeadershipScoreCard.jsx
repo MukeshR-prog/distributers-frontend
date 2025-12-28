@@ -2,7 +2,13 @@
 
 import React from "react";
 
-export default function LeadershipScoreCard({ leadershipScore = 0, successionTier = "Emerging Leader", readinessScore = 0 }) {
+export default function LeadershipScoreCard({ 
+  leadershipScore = 0, 
+  successionTier = "Emerging Leader", 
+  readinessScore = 0,
+  influenceScore,
+  isInfluencerRecommended
+}) {
   const getTierColor = (tier) => {
     switch (tier) {
       case 'Strategic Successor':
@@ -68,13 +74,48 @@ export default function LeadershipScoreCard({ leadershipScore = 0, successionTie
           {successionTier}
         </span>
         
-        <div className="flex justify-between items-center bg-gray-50 dark:bg-gray-950/40 border border-gray-150/10 dark:border-gray-800/40 rounded-2xl p-3 w-full">
-          <div className="flex flex-col text-left">
-            <span className="text-[10px] font-black uppercase tracking-wider text-gray-450 dark:text-gray-500">Readiness Score</span>
-            <span className="text-sm font-black text-gray-900 dark:text-white">{readinessScore}%</span>
+        {influenceScore !== undefined ? (
+          <div className="grid grid-cols-2 gap-3 w-full">
+            <div className="flex justify-between items-center bg-gray-50 dark:bg-gray-950/40 border border-gray-150/10 dark:border-gray-800/40 rounded-2xl p-3">
+              <div className="flex flex-col text-left">
+                <span className="text-[9px] font-black uppercase tracking-wider text-gray-450 dark:text-gray-500">Readiness</span>
+                <span className="text-xs font-black text-gray-900 dark:text-white">{readinessScore}%</span>
+              </div>
+              <span className={`h-2 w-2 rounded-full flex-shrink-0 ${readinessScore >= 80 ? 'bg-emerald-500' : readinessScore >= 60 ? 'bg-indigo-500' : 'bg-amber-500'}`} />
+            </div>
+            
+            <div className="flex justify-between items-center bg-gray-50 dark:bg-gray-950/40 border border-gray-150/10 dark:border-gray-800/40 rounded-2xl p-3">
+              <div className="flex flex-col text-left">
+                <span className="text-[9px] font-black uppercase tracking-wider text-gray-450 dark:text-gray-500">Influence</span>
+                <span className="text-xs font-black text-gray-900 dark:text-white">{influenceScore} / 100</span>
+              </div>
+              <span className={`h-2 w-2 rounded-full flex-shrink-0 ${influenceScore >= 70 ? 'bg-indigo-500 animate-pulse' : 'bg-gray-400'}`} />
+            </div>
           </div>
-          <span className={`h-2.5 w-2.5 rounded-full ${readinessScore >= 80 ? 'bg-emerald-500' : readinessScore >= 60 ? 'bg-indigo-500' : 'bg-amber-500'}`} />
-        </div>
+        ) : (
+          <div className="flex justify-between items-center bg-gray-50 dark:bg-gray-950/40 border border-gray-150/10 dark:border-gray-800/40 rounded-2xl p-3 w-full">
+            <div className="flex flex-col text-left">
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-450 dark:text-gray-500">Readiness Score</span>
+              <span className="text-sm font-black text-gray-900 dark:text-white">{readinessScore}%</span>
+            </div>
+            <span className={`h-2.5 w-2.5 rounded-full ${readinessScore >= 80 ? 'bg-emerald-500' : readinessScore >= 60 ? 'bg-indigo-500' : 'bg-amber-500'}`} />
+          </div>
+        )}
+
+        {isInfluencerRecommended && (
+          <div className="w-full mt-3 p-3 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 dark:border-indigo-500/30 rounded-2xl text-center relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-8 h-8 bg-indigo-500/10 rounded-full blur-md" />
+            <span className="text-[9px] font-black uppercase tracking-widest text-indigo-650 dark:text-indigo-400 flex items-center justify-center gap-1">
+              <svg className="w-3.5 h-3.5 text-indigo-500 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Future Team Lead Candidate
+            </span>
+            <p className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold mt-1 leading-normal">
+              Recommended due to high network influence and strong cross-department collaboration.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

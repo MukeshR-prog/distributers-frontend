@@ -39,8 +39,11 @@ export default function SuccessionPipeline({
                 >
                   <div className="absolute right-0 top-0 h-full w-1 bg-gradient-to-b from-blue-500 to-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity" />
                   <div className="flex justify-between items-start mb-1">
-                    <span className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[150px]">
+                    <span className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[155px] flex items-center gap-1">
                       {name}
+                      {c.isInfluencerRecommended && (
+                        <span className="text-[10px] text-indigo-500 cursor-help" title="High network influence recommendation">⚡</span>
+                      )}
                     </span>
                     <span className="text-[10px] font-black text-indigo-650 dark:text-indigo-400">
                       #{index + 1}
