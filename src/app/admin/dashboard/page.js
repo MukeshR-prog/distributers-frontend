@@ -105,6 +105,11 @@ const NetworkDashboard = dynamic(() => import("../../../components/network/Netwo
   loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Network Intelligence...</div>
 });
 
+const WorkforceIntelligenceDashboard = dynamic(() => import("../../../components/workforce-intelligence/WorkforceIntelligenceDashboard"), {
+  ssr: false,
+  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Workforce Intelligence...</div>
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -1723,6 +1728,8 @@ function AdminDashboardContent() {
               ? "Workforce Digital Twin & Simulator"
               : activeTab === "network"
               ? "Organizational Network Intelligence (ONI)"
+              : activeTab === "workforce-intelligence"
+              ? "Workforce Intelligence & Recommendations"
               : "System Activity Logs"
           }
           subtitle={
@@ -1760,6 +1767,8 @@ function AdminDashboardContent() {
               ? "Configure operational adjustments, run digital twin simulations, and forecast capacity/SLA trends."
               : activeTab === "network"
               ? "Analyze cross-department interaction strength, key network influencers, knowledge silos, and isolated nodes."
+              : activeTab === "workforce-intelligence"
+              ? "Consolidated workforce recommendations, critical operational risk analysis, and strategic intelligence briefing."
               : "Track administrative updates, upload status changes, and system modifications."
           }
         />
@@ -1784,6 +1793,7 @@ function AdminDashboardContent() {
           <TabButton id="succession" label="Succession Planning" />
           <TabButton id="simulation" label="Twin Simulation" />
           <TabButton id="network" label="Network Intelligence" />
+          <TabButton id="workforce-intelligence" label="Workforce Intelligence" />
         </div>
 
         {/* Tab Content Components */}
@@ -3414,6 +3424,12 @@ function AdminDashboardContent() {
         {activeTab === "network" && (
           <div className="animate-in fade-in duration-300">
             <NetworkDashboard />
+          </div>
+        )}
+
+        {activeTab === "workforce-intelligence" && (
+          <div className="animate-in fade-in duration-300">
+            <WorkforceIntelligenceDashboard />
           </div>
         )}
       </div>
