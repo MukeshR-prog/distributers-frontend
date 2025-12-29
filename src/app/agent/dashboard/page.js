@@ -771,13 +771,13 @@ export default function AgentDashboard() {
             className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeTab === "learning"
                 ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-white"
+                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-white"
             }`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.22 4 2.22V20" />
             </svg>
-            Learning & Growth
+            Learning & Certifications
           </button>
           <button
             onClick={() => setActiveTab("career")}

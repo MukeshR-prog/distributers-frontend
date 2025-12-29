@@ -6,9 +6,17 @@ import LearningPathCard from "./LearningPathCard";
 import LearningProgressCard from "./LearningProgressCard";
 import CertificationCard from "./CertificationCard";
 import CareerGrowthPanel from "./CareerGrowthPanel";
+import CourseCatalog from "./CourseCatalog";
+import CertificationCenter from "./CertificationCenter";
+import RecommendedLearning from "./RecommendedLearning";
+import LearningPathBoard from "./LearningPathBoard";
+import SkillGrowthChart from "./SkillGrowthChart";
 
-export default function LearningDashboard({ onProfileUpdate, aiRecommendations = [] }) {
+export default function LearningDashboard({ onProfileUpdate }) {
   const [paths, setPaths] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [recommendations, setRecommendations] = useState([]);
+  const [certifications, setCertifications] = useState([]);
   const [stats, setStats] = useState({
     totalStartedPaths: 0,
     completedModules: 0,
@@ -20,10 +28,19 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
     growthIndex: 0,
     certifications: []
   });
+  const [dashboardStats, setDashboardStats] = useState({
+    totalCourses: 0,
+    activeCourses: 0,
+    completedCourses: 0,
+    totalCertifications: 0,
+    learningScore: 0,
+    skillGrowth: {}
+  });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("courses"); // "courses" | "certs" | "career"
+  const [subTab, setSubTab] = useState("catalog"); // "catalog" | "paths"
   const [selectedPath, setSelectedPath] = useState(null);
   const [selectedModule, setSelectedModule] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
@@ -39,13 +56,25 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
       const token = localStorage.getItem("token") || "";
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const [pathsRes, statsRes, planRes] = await Promise.all([
+      const [
+        pathsRes,
+        statsRes,
+        planRes,
+        dashboardRes,
+        coursesRes,
+        certsRes,
+        recommendationsRes
+      ] = await Promise.all([
         axios.get("/api/learning/paths", { headers }),
         axios.get("/api/learning/progress", { headers }),
         axios.get("/api/learning/development-plan", { headers }).catch(e => {
           console.warn("Failed to fetch plan:", e);
           return { data: { success: false } };
-        })
+        }),
+        axios.get("/api/learning/dashboard", { headers }),
+        axios.get("/api/learning/courses", { headers }),
+        axios.get("/api/learning/certifications", { headers }),
+        axios.get("/api/learning/recommendations", { headers })
       ]);
 
       if (pathsRes.data.success) {
@@ -56,6 +85,18 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
       }
       if (planRes && planRes.data.plan) {
         setDevelopmentPlan(planRes.data.plan);
+      }
+      if (dashboardRes.data.success) {
+        setDashboardStats(dashboardRes.data);
+      }
+      if (coursesRes.data.success) {
+        setCourses(coursesRes.data.courses || []);
+      }
+      if (certsRes.data.success) {
+        setCertifications(certsRes.data.certifications || []);
+      }
+      if (recommendationsRes.data.success) {
+        setRecommendations(recommendationsRes.data.recommendations || []);
       }
     } catch (err) {
       console.error("Error fetching learning data:", err);
@@ -84,6 +125,35 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
   useEffect(() => {
     fetchLearningData();
   }, []);
+
+  const handleEnroll = async (courseId) => {
+    try {
+      const token = localStorage.getItem("token") || "";
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post("/api/learning/enroll", { courseId }, { headers });
+      if (res.data.success) {
+        await fetchLearningData();
+        if (onProfileUpdate) onProfileUpdate();
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to enroll in course.");
+    }
+  };
+
+  const handleComplete = async (courseId) => {
+    try {
+      const token = localStorage.getItem("token") || "";
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post("/api/learning/complete", { courseId, score: 95 }, { headers });
+      if (res.data.success) {
+        alert(`Congratulations! You passed the course quiz and earned a certification license.`);
+        await fetchLearningData();
+        if (onProfileUpdate) onProfileUpdate();
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to complete course.");
+    }
+  };
 
   const handleSelectPath = (path) => {
     setSelectedPath(path);
@@ -155,15 +225,9 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
           certification
         });
 
-        // Refresh path / progress states
         await fetchLearningData();
-        
-        // Notify parent if profile updates (like level/xp/points)
-        if (onProfileUpdate) {
-          onProfileUpdate();
-        }
+        if (onProfileUpdate) onProfileUpdate();
 
-        // Refresh active module progress locally
         setSelectedModule((prev) => ({
           ...prev,
           progress: {
@@ -173,7 +237,6 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
           }
         }));
 
-        // Update selected path info in path listings
         if (selectedPath) {
           setPaths((prevPaths) => 
             prevPaths.map((p) => {
@@ -193,7 +256,6 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
                   modules: updatedModules
                 };
                 
-                // Keep selected path synchronized
                 setSelectedPath(newPath);
                 return newPath;
               }
@@ -213,49 +275,49 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
 
   return (
     <div className="w-full flex flex-col gap-6 text-left">
-      {/* Overview stats header */}
+      {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-            Agent Learning Center
+            Learning & Certification Hub
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 font-bold">
-            Acquire specialized skills, earn certified licenses, and upgrade your career operations tier.
+          <p className="text-xs text-gray-555 dark:text-gray-400 font-bold">
+            Master core skills, pass quizzes, earn verified license certificates, and upgrade career readiness metrics.
           </p>
         </div>
 
-        {/* Tab switcher */}
-        <div className="bg-gray-150 dark:bg-gray-800/80 border border-gray-250/20 dark:border-gray-700/50 rounded-2xl p-1 flex gap-1 shadow-sm shrink-0">
+        {/* Tabs switcher */}
+        <div className="bg-gray-100 dark:bg-gray-805/85 border border-gray-250/20 dark:border-gray-700/50 rounded-2xl p-1 flex gap-1 shadow-sm shrink-0">
           <button
             onClick={() => {
               setActiveTab("courses");
               setSelectedPath(null);
               setSelectedModule(null);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
               activeTab === "courses"
-                ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-white dark:bg-gray-705 shadow-sm text-gray-900 dark:text-white"
+                : "text-gray-500 dark:text-gray-405 hover:text-gray-900 dark:hover:text-white"
             }`}
           >
-            Paths & Courses
+            Courses & Paths
           </button>
           <button
             onClick={() => setActiveTab("certs")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
               activeTab === "certs"
-                ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-white dark:bg-gray-705 shadow-sm text-gray-900 dark:text-white"
+                : "text-gray-500 dark:text-gray-405 hover:text-gray-900 dark:hover:text-white"
             }`}
           >
-            My Certifications ({stats.certifications?.length || 0})
+            My Certifications ({certifications.length})
           </button>
           <button
             onClick={() => setActiveTab("career")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
               activeTab === "career"
-                ? "bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-white dark:bg-gray-705 shadow-sm text-gray-900 dark:text-white"
+                : "text-gray-500 dark:text-gray-405 hover:text-gray-900 dark:hover:text-white"
             }`}
           >
             Career Tier
@@ -265,9 +327,9 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
 
       {loading && !selectedPath && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
-          <div className="h-64 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-3xl border border-gray-200/50 dark:border-gray-800/50" />
-          <div className="h-64 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-3xl border border-gray-200/50 dark:border-gray-800/50" />
-          <div className="h-64 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-3xl border border-gray-200/50 dark:border-gray-800/50" />
+          <div className="h-64 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-3xl border border-gray-200/50" />
+          <div className="h-64 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-3xl border border-gray-200/50" />
+          <div className="h-64 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md rounded-3xl border border-gray-200/50" />
         </div>
       )}
 
@@ -282,173 +344,164 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
           {activeTab === "courses" && (
             <>
               {!selectedPath ? (
-                /* Primary Courses Grid & Overview */
+                /* Primary Workspace Grid Layout */
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Left Column: Progress summary card */}
-                  <div className="lg:col-span-1">
+                  {/* Left Column: Progress summary & Skill Chart */}
+                  <div className="lg:col-span-1 space-y-6">
                     <LearningProgressCard
                       totalStartedPaths={stats.totalStartedPaths}
                       completedModules={stats.completedModules}
                       totalTimeSpentHours={stats.totalTimeSpentHours}
                       activePaths={activePaths}
+                      totalCourses={dashboardStats.totalCourses}
+                      activeCourses={dashboardStats.activeCourses}
+                      completedCourses={dashboardStats.completedCourses}
+                      totalCertifications={dashboardStats.totalCertifications}
+                      learningScore={dashboardStats.learningScore}
                     />
+
+                    <SkillGrowthChart skillGrowth={dashboardStats.skillGrowth} />
                   </div>
 
-                  {/* Right Column: Path cards listing */}
-                  <div className="lg:col-span-2">
-                    {aiRecommendations && aiRecommendations.length > 0 && (
-                      <div className="bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-500/20 rounded-3xl p-5 mb-6 shadow-sm">
-                        <div className="flex items-center gap-2 mb-3">
-                          <span className="text-lg">🎯</span>
-                          <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                            AI Learning Recommendations
-                          </span>
-                        </div>
-                        <div className="flex flex-col gap-3">
-                          {aiRecommendations.map((rec, idx) => (
-                            <div key={idx} className="flex justify-between items-start bg-white/40 dark:bg-gray-900/40 border border-white/20 rounded-2xl p-4 gap-4">
-                              <div className="text-left">
-                                <span className="text-xs font-black text-gray-800 dark:text-white block mb-1">
-                                  Recommended Path: {rec.pathName}
-                                </span>
-                                <p className="text-xs text-gray-555 dark:text-gray-400">
-                                  {rec.reason}
-                                </p>
-                              </div>
-                              <div className="shrink-0 text-right flex flex-col items-end gap-2">
-                                <span className="text-[10px] font-black uppercase bg-indigo-500/10 text-indigo-650 px-2 py-0.5 rounded border border-indigo-500/20">
-                                  {rec.metric}
-                                </span>
-                                <button
-                                  onClick={() => {
-                                    const targetPath = paths.find(p => p.name === rec.pathName);
-                                    if (targetPath) {
-                                      handleSelectPath(targetPath);
-                                    }
-                                  }}
-                                  className="text-[11px] text-white bg-indigo-650 hover:bg-indigo-700 font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
-                                >
-                                  Start Focus
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
+                  {/* Right Column: AI recommendations & Courses Catalog */}
+                  <div className="lg:col-span-2 space-y-6">
+                    {recommendations.length > 0 && (
+                      <RecommendedLearning
+                        recommendations={recommendations}
+                        onEnroll={handleEnroll}
+                      />
+                    )}
+
+                    {/* Catalog vs Paths sub-tabs */}
+                    <div className="flex border-b border-gray-200 dark:border-gray-800">
+                      <button
+                        onClick={() => setSubTab("catalog")}
+                        className={`py-2.5 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+                          subTab === "catalog"
+                            ? "border-indigo-650 text-indigo-650 dark:text-indigo-400 font-extrabold"
+                            : "border-transparent text-gray-500 hover:text-gray-700"
+                        }`}
+                      >
+                        LMS Course Catalog ({courses.length})
+                      </button>
+                      <button
+                        onClick={() => setSubTab("paths")}
+                        className={`py-2.5 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+                          subTab === "paths"
+                            ? "border-indigo-650 text-indigo-650 dark:text-indigo-400 font-extrabold"
+                            : "border-transparent text-gray-500 hover:text-gray-700"
+                        }`}
+                      >
+                        Specialization Paths ({paths.length})
+                      </button>
+                    </div>
+
+                    {subTab === "catalog" ? (
+                      <CourseCatalog
+                        courses={courses}
+                        onEnroll={handleEnroll}
+                        onComplete={handleComplete}
+                        loading={loading}
+                      />
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
+                        {paths.map((path) => (
+                          <LearningPathCard
+                            key={path.id}
+                            path={path}
+                            onSelect={handleSelectPath}
+                          />
+                        ))}
                       </div>
                     )}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {paths.map((path) => (
-                        <LearningPathCard
-                          key={path.id}
-                          path={path}
-                          onSelect={handleSelectPath}
-                        />
-                      ))}
-                    </div>
                   </div>
                 </div>
               ) : (
-                /* Detailed Path & Modules view */
-                <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-gray-200/50 dark:border-gray-800/50 rounded-3xl p-6 shadow-sm">
-                  {/* Header / Back action */}
-                  <button
-                    onClick={() => setSelectedPath(null)}
-                    className="flex items-center gap-1.5 text-xs font-bold text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 mb-6 uppercase tracking-wider"
-                  >
-                    ← Back to Learning Hub
-                  </button>
+                /* Detail Path timeline node page */
+                <div className="space-y-6">
+                  {!selectedModule ? (
+                    <LearningPathBoard
+                      path={selectedPath}
+                      onBack={() => setSelectedPath(null)}
+                      onSelectModule={handleSelectModule}
+                    />
+                  ) : (
+                    /* Detailed Module view with quizzes */
+                    <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-gray-200/50 dark:border-gray-800/50 rounded-3xl p-6 shadow-sm">
+                      <button
+                        onClick={() => setSelectedModule(null)}
+                        className="flex items-center gap-1.5 text-xs font-bold text-indigo-500 dark:text-indigo-400 hover:text-indigo-600 mb-6 uppercase tracking-wider cursor-pointer"
+                      >
+                        ← Back to Path Syllabus
+                      </button>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    {/* Left: Path detail & syllabus list */}
-                    <div className="lg:col-span-1 border-r border-gray-100 dark:border-gray-850 pr-0 lg:pr-8">
-                      <span className="text-[10px] font-black uppercase text-indigo-500 dark:text-indigo-455 tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-md">
-                        {selectedPath.difficulty} Path
-                      </span>
-                      <h2 className="text-xl font-bold text-gray-900 dark:text-white mt-3 mb-2">
-                        {selectedPath.name}
-                      </h2>
-                      <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-                        {selectedPath.description}
-                      </p>
-
-                      <h3 className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-4">
-                        Syllabus Modules
-                      </h3>
-
-                      <div className="flex flex-col gap-2">
-                        {selectedPath.modules?.map((m, index) => {
-                          const isActive = selectedModule?.id === m.id;
-                          return (
-                            <button
-                              key={m.id}
-                              onClick={() => handleSelectModule(m.id)}
-                              className={`w-full flex items-center justify-between p-3 rounded-2xl border text-left transition-all duration-200 ${
-                                isActive
-                                  ? "border-indigo-500 bg-indigo-500/5 dark:bg-indigo-500/2 text-gray-900 dark:text-white"
-                                  : "border-gray-150/15 dark:border-gray-800/30 hover:bg-gray-50 dark:hover:bg-gray-850 text-gray-700 dark:text-gray-300"
-                              }`}
-                            >
-                              <div>
-                                <span className="text-[10px] text-gray-400 dark:text-gray-550 block font-bold">
-                                  Module {index + 1}
-                                </span>
-                                <span className="text-sm font-bold block line-clamp-1">
-                                  {m.title}
-                                </span>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-1">
-                                {m.isCompleted ? (
-                                  <span className="text-emerald-500 text-sm">✓ Done</span>
-                                ) : (
-                                  <span className="text-[10px] text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
-                                    ⏱️ {m.durationMinutes}m
-                                  </span>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Right: Active Module Reader / Quiz */}
-                    <div className="lg:col-span-2 text-left">
-                      {!selectedModule ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400 dark:text-gray-500">
-                          <span className="text-4xl mb-3">📖</span>
-                          <h4 className="text-base font-bold">Select a Module</h4>
-                          <p className="text-xs">Click a module in the syllabus list to read contents and take the quiz.</p>
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        {/* Syllabus list left */}
+                        <div className="lg:col-span-1 border-r border-gray-100 dark:border-gray-850 pr-0 lg:pr-8 text-left">
+                          <h2 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
+                            Syllabus Timeline
+                          </h2>
+                          <div className="flex flex-col gap-2">
+                            {selectedPath.modules?.map((m, index) => {
+                              const isActive = selectedModule?.id === m.id;
+                              return (
+                                <button
+                                  key={m.id}
+                                  onClick={() => handleSelectModule(m.id)}
+                                  className={`w-full flex items-center justify-between p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer ${
+                                    isActive
+                                      ? "border-indigo-500 bg-indigo-500/5 dark:bg-indigo-500/2 text-gray-900 dark:text-white"
+                                      : "border-gray-150/15 dark:border-gray-800/30 hover:bg-gray-50 dark:hover:bg-gray-855 text-gray-707 dark:text-gray-300"
+                                  }`}
+                                >
+                                  <div>
+                                    <span className="text-[9px] text-gray-400 dark:text-gray-550 block font-bold">
+                                      Module {index + 1}
+                                    </span>
+                                    <span className="text-xs font-bold block line-clamp-1">
+                                      {m.title}
+                                    </span>
+                                  </div>
+                                  <div className="shrink-0 flex items-center gap-1">
+                                    {m.isCompleted ? (
+                                      <span className="text-emerald-500 text-xs font-bold">✓ Done</span>
+                                    ) : (
+                                      <span className="text-[9px] text-gray-400 dark:text-gray-550 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded font-bold">
+                                        ⏱️ {m.durationMinutes}m
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      ) : (
-                        <div className="flex flex-col gap-6">
+
+                        {/* Module Reader right */}
+                        <div className="lg:col-span-2 text-left space-y-6">
                           <div>
                             <span className="text-[9px] font-black uppercase tracking-wider text-indigo-500 dark:text-indigo-400">
-                              Now Reading
+                              Now Reading Module
                             </span>
-                            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                            <h3 className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                               {selectedModule.title}
                             </h3>
-                            <span className="text-xs text-gray-400 dark:text-gray-500 block mt-1">
-                              Estimated duration: {selectedModule.durationMinutes} minutes
-                            </span>
                           </div>
 
-                          {/* Core content block */}
-                          <div className="bg-gray-50/50 dark:bg-gray-950/30 border border-gray-150/15 dark:border-gray-800/30 rounded-3xl p-6 text-gray-700 dark:text-gray-300 text-sm leading-relaxed whitespace-pre-line">
+                          <div className="bg-gray-50/50 dark:bg-gray-955/30 border border-gray-150/15 dark:border-gray-800/30 rounded-3xl p-6 text-gray-700 dark:text-gray-300 text-xs leading-relaxed whitespace-pre-line font-medium">
                             {selectedModule.content}
                           </div>
 
-                          {/* Quiz Section */}
+                          {/* Quiz Checkpoint */}
                           {selectedModule.quiz && selectedModule.quiz.length > 0 && (
                             <div className="border-t border-gray-100 dark:border-gray-850 pt-6">
-                              <h4 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
-                                Module Quiz Checkpoint
+                              <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-1 uppercase tracking-wider">
+                                Quiz Checkpoint
                               </h4>
-                              <p className="text-xs text-gray-555 dark:text-gray-450 mb-6">
-                                Answer all multiple-choice questions below. You must score at least 80% to pass and mark the module complete.
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
+                                Answer all multiple-choice questions below. Score at least 80% to mark the module complete.
                               </p>
 
-                              {/* Completed State */}
                               {selectedModule.progress?.completionPercentage === 100 ? (
                                 <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-3xl p-5 flex items-center justify-between">
                                   <div>
@@ -456,17 +509,16 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
                                       ✓ Quiz Passed!
                                     </h5>
                                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                                      You scored {selectedModule.progress.quizScore}% on this module.
+                                      You scored {selectedModule.progress.quizScore}% on this module quiz.
                                     </p>
                                   </div>
                                   <span className="text-2xl">🎉</span>
                                 </div>
                               ) : (
-                                /* Interactive Quiz Questions */
-                                <div className="flex flex-col gap-6">
+                                <div className="flex flex-col gap-5">
                                   {selectedModule.quiz.map((q, qIdx) => (
                                     <div key={qIdx} className="bg-gray-50/20 dark:bg-gray-850/10 border border-gray-100 dark:border-gray-800 rounded-2xl p-4">
-                                      <h5 className="text-sm font-bold text-gray-900 dark:text-white mb-3">
+                                      <h5 className="text-xs font-bold text-gray-900 dark:text-white mb-3 leading-relaxed">
                                         Q{qIdx + 1}: {q.question}
                                       </h5>
                                       <div className="flex flex-col gap-2">
@@ -476,7 +528,7 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
                                             <button
                                               key={oIdx}
                                               onClick={() => handleSelectOption(qIdx, oIdx)}
-                                              className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all duration-150 text-xs font-semibold ${
+                                              className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all duration-155 text-xs font-semibold cursor-pointer ${
                                                 isSelected
                                                   ? "border-indigo-500 bg-indigo-500/5 dark:bg-indigo-500/2 text-gray-900 dark:text-white"
                                                   : "border-gray-150/15 dark:border-gray-800/30 hover:bg-gray-50 dark:hover:bg-gray-850 text-gray-600 dark:text-gray-400"
@@ -500,7 +552,7 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
                                   {quizFeedback && (
                                     <div className={`p-4 rounded-2xl border text-center ${
                                       quizFeedback.passed 
-                                        ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                        ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-450"
                                         : "bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-455"
                                     }`}>
                                       <h5 className="font-bold text-sm">
@@ -524,7 +576,7 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
                                   <button
                                     onClick={handleSubmitQuiz}
                                     disabled={submittingQuiz}
-                                    className="bg-indigo-600 text-white rounded-2xl py-3 px-6 font-bold hover:bg-indigo-700 disabled:opacity-50 transition-all text-sm uppercase tracking-wider text-center"
+                                    className="bg-indigo-600 text-white rounded-2xl py-3 px-6 font-bold hover:bg-indigo-700 disabled:opacity-50 transition-all text-xs uppercase tracking-wider text-center cursor-pointer"
                                   >
                                     {submittingQuiz ? "Submitting..." : "Submit Answers"}
                                   </button>
@@ -533,37 +585,19 @@ export default function LearningDashboard({ onProfileUpdate, aiRecommendations =
                             </div>
                           )}
                         </div>
-                      )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
             </>
           )}
 
           {activeTab === "certs" && (
-            /* Certifications Grid View */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {stats.certifications?.map((c) => (
-                <CertificationCard key={c.id} cert={c} />
-              ))}
-              
-              {stats.certifications?.length === 0 && (
-                <div className="col-span-full bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border border-gray-200/50 dark:border-gray-800/50 rounded-3xl p-12 text-center shadow-sm">
-                  <span className="text-3xl block mb-3">🎓</span>
-                  <h4 className="text-base font-bold text-gray-800 dark:text-gray-200">
-                    No Certificates Issued Yet
-                  </h4>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-sm mx-auto">
-                    Complete all modules within a syllabus path with quiz scores of at least 80% to automatically earn a verification license!
-                  </p>
-                </div>
-              )}
-            </div>
+            <CertificationCenter certifications={certifications} />
           )}
 
           {activeTab === "career" && (
-            /* Career Progression Timeline */
             <CareerGrowthPanel
               careerLevel={stats.careerLevel}
               skillScore={stats.skillScore}
