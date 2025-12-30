@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import DashboardSidebar from "./DashboardSidebar";
 import { workspaceRegistry } from "../../config/workspaceRegistry";
+import DashboardErrorBoundary from "./DashboardErrorBoundary";
 
 export default function DashboardLayout({
   children,
@@ -117,7 +118,9 @@ export default function DashboardLayout({
 
         {/* Content Pane body */}
         <main className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto animate-in fade-in duration-300">
-          {children}
+          <DashboardErrorBoundary>
+            {children}
+          </DashboardErrorBoundary>
         </main>
       </div>
     </div>
