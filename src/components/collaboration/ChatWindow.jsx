@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, memo, useCallback } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
 import MessageBubble from "./MessageBubble";
 import TypingIndicator from "./TypingIndicator";
 
@@ -20,10 +20,7 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const response = await axios.get(`/api/collaboration/messages/${channel._id}`, { headers });
+      const response = await apiClient.get(`/api/collaboration/messages/${channel.id}`);
       if (response.data.success) {
         setMessages(response.data.messages || []);
       }
@@ -38,9 +35,9 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
   useEffect(() => {
     fetchMessages();
     if (socket && channel) {
-      socket.emit("join-channel", { channelId: channel._id });
+      socket.emit("join-channel", { channelId: channel.id });
       return () => {
-        socket.emit("leave-channel", { channelId: channel._id });
+        socket.emit("leave-channel", { channelId: channel.id });
       };
     }
   }, [channel, socket]);
@@ -55,7 +52,7 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
   useEffect(() => {
     if (socket && channel) {
       const handleNewMessage = (msg) => {
-        if (msg.channelId.toString() === channel._id.toString()) {
+        if (msg.channelId.toString() === channel.id.toString()) {
           setMessages((prev) => {
             const exists = prev.some((m) => m._id.toString() === msg._id.toString());
             if (exists) return prev;
@@ -65,19 +62,19 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
       };
 
       const handleMessageEdited = (msg) => {
-        if (msg.channelId.toString() === channel._id.toString()) {
+        if (msg.channelId.toString() === channel.id.toString()) {
           setMessages((prev) => prev.map((m) => (m._id.toString() === msg._id.toString() ? msg : m)));
         }
       };
 
       const handleMessageDeleted = (data) => {
-        if (data.channelId.toString() === channel._id.toString()) {
+        if (data.channelId.toString() === channel.id.toString()) {
           setMessages((prev) => prev.filter((m) => m._id.toString() !== data.messageId.toString()));
         }
       };
 
       const handleTyping = (data) => {
-        if (data.channelId.toString() === channel._id.toString() && data.userId.toString() !== currentUserId.toString()) {
+        if (data.channelId.toString() === channel.id.toString() && data.userId.toString() !== currentUserId.toString()) {
           setTypingUsers((prev) => {
             if (prev.includes(data.userName)) return prev;
             return [...prev, data.userName];
@@ -86,7 +83,7 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
       };
 
       const handleStopTyping = (data) => {
-        if (data.channelId.toString() === channel._id.toString() && data.userId.toString() !== currentUserId.toString()) {
+        if (data.channelId.toString() === channel.id.toString() && data.userId.toString() !== currentUserId.toString()) {
           // Re-fetch to find name / just re-sync typing list
           setTypingUsers((prev) => prev.filter((u) => u !== data.userName));
           // Alternatively, let's look up typing roster, since stop-typing only sends userId:
@@ -123,7 +120,7 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
 
     if (socket && channel) {
       socket.emit("typing", {
-        channelId: channel._id,
+        channelId: channel.id,
         userId: currentUserId,
         userName: currentUserName
       });
@@ -131,7 +128,7 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
         socket.emit("stop-typing", {
-          channelId: channel._id,
+          channelId: channel.id,
           userId: currentUserId,
           userName: currentUserName
         });
@@ -144,20 +141,16 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
     if (!text.trim()) return;
 
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const response = await axios.post(
+      const response = await apiClient.post(
         "/api/collaboration/messages",
-        { channelId: channel._id, message: text },
-        { headers }
+        { channelId: channel.id, message: text }
       );
 
       if (response.data.success) {
         setText("");
         if (socket && channel) {
           socket.emit("stop-typing", {
-            channelId: channel._id,
+            channelId: channel.id,
             userId: currentUserId,
             userName: currentUserName
           });
@@ -170,13 +163,9 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
 
   const handleEditMessage = async (messageId, updatedText) => {
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      await axios.patch(
+      await apiClient.patch(
         `/api/collaboration/messages/${messageId}`,
-        { message: updatedText },
-        { headers }
+        { message: updatedText }
       );
     } catch (err) {
       alert(err.response?.data?.message || "Failed to edit message.");
@@ -186,10 +175,7 @@ function ChatWindow({ channel, socket, currentUserId, currentUserName }) {
   const handleDeleteMessage = async (messageId) => {
     if (!window.confirm("Are you sure you want to delete this message?")) return;
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      await axios.delete(`/api/collaboration/messages/${messageId}`, { headers });
+      await apiClient.delete(`/api/collaboration/messages/${messageId}`);
     } catch (err) {
       alert(err.response?.data?.message || "Failed to delete message.");
     }

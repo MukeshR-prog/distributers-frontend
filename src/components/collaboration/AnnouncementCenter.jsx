@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, memo } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
 
 function AnnouncementCenter({ socket, currentUserId }) {
   const [announcements, setAnnouncements] = useState([]);
@@ -12,10 +12,7 @@ function AnnouncementCenter({ socket, currentUserId }) {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const response = await axios.get("/api/announcements", { headers });
+      const response = await apiClient.get("/api/announcements");
       if (response.data.success) {
         setAnnouncements(response.data.announcements || []);
       }
@@ -64,10 +61,7 @@ function AnnouncementCenter({ socket, currentUserId }) {
 
   const handleMarkAsRead = async (annId) => {
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const response = await axios.post(`/api/announcements/${annId}/read`, {}, { headers });
+      const response = await apiClient.post(`/api/announcements/${annId}/read`, {});
       if (response.data.success) {
         setAnnouncements((prev) =>
           prev.map((ann) => {

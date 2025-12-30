@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, memo } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
 import SharedNotesBoard from "./SharedNotesBoard";
 
 function KnowledgeBase() {
@@ -30,15 +30,12 @@ function KnowledgeBase() {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
       const params = {};
       if (search) params.search = search;
       if (selectedCategory) params.category = selectedCategory;
       if (selectedTag) params.tag = selectedTag;
 
-      const response = await axios.get("/api/knowledge", { headers, params });
+      const response = await apiClient.get("/api/knowledge", { params });
       if (response.data.success) {
         setNotes(response.data.notes || []);
       }
@@ -60,8 +57,6 @@ function KnowledgeBase() {
 
     setSubmitLoading(true);
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const parsedTags = tagsInput
         .split(",")
         .map((t) => t.trim().toLowerCase())
@@ -70,13 +65,13 @@ function KnowledgeBase() {
       const payload = { title, content, category, tags: parsedTags };
 
       if (isEditing && activeNote) {
-        const res = await axios.put(`/api/knowledge/${activeNote._id}`, payload, { headers });
+        const res = await apiClient.put(`/api/knowledge/${activeNote._id}`, payload);
         if (res.data.success) {
           setActiveNote(res.data.note);
           setIsEditing(false);
         }
       } else {
-        await axios.post("/api/knowledge", payload, { headers });
+        await apiClient.post("/api/knowledge", payload);
         setIsCreating(false);
       }
 
@@ -109,10 +104,7 @@ function KnowledgeBase() {
     if (!window.confirm("Are you sure you want to delete this article?")) return;
 
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const res = await axios.delete(`/api/knowledge/${activeNote._id}`, { headers });
+      const res = await apiClient.delete(`/api/knowledge/${activeNote._id}`);
       if (res.data.success) {
         setActiveNote(null);
         fetchNotes();

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, memo } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
 import PresenceBadge from "./PresenceBadge";
 
 function TeamPresencePanel({ socket, currentUserId }) {
@@ -13,10 +13,7 @@ function TeamPresencePanel({ socket, currentUserId }) {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const response = await axios.get("/api/presence", { headers });
+      const response = await apiClient.get("/api/presence");
       if (response.data.success) {
         setRoster(response.data.roster || []);
       }

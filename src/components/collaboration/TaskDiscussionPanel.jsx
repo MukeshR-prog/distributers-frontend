@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, memo, useRef } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
 
 function TaskDiscussionPanel({ recordId, socket }) {
   const [thread, setThread] = useState(null);
@@ -17,9 +17,7 @@ function TaskDiscussionPanel({ recordId, socket }) {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const response = await axios.get(`/api/discussions/${recordId}`, { headers });
+      const response = await apiClient.get(`/api/discussions/${recordId}`);
       if (response.data.success) {
         setThread(response.data.thread);
       }
@@ -71,15 +69,11 @@ function TaskDiscussionPanel({ recordId, socket }) {
 
     setSubmitLoading(true);
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
       if (!thread) {
         // Create new discussion thread
-        const response = await axios.post(
+        const response = await apiClient.post(
           "/api/discussions",
-          { recordId, message: newMessage },
-          { headers }
+          { recordId, message: newMessage }
         );
         if (response.data.success) {
           setThread(response.data.thread);
@@ -87,10 +81,9 @@ function TaskDiscussionPanel({ recordId, socket }) {
         }
       } else {
         // Reply to existing thread
-        const response = await axios.post(
+        const response = await apiClient.post(
           `/api/discussions/${thread._id}/reply`,
-          { message: newMessage },
-          { headers }
+          { message: newMessage }
         );
         if (response.data.success) {
           setThread(response.data.thread);
@@ -107,14 +100,11 @@ function TaskDiscussionPanel({ recordId, socket }) {
   const handleToggleResolve = async () => {
     if (!thread) return;
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const nextState = !thread.isResolved;
 
-      const response = await axios.patch(
+      const response = await apiClient.patch(
         `/api/discussions/${thread._id}/resolve`,
-        { isResolved: nextState },
-        { headers }
+        { isResolved: nextState }
       );
       if (response.data.success) {
         setThread(response.data.thread);

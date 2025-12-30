@@ -86,10 +86,10 @@ function CollaborationHub({ socket, currentUserId, currentUserName }) {
               ) : (
                 channels.map((chan) => (
                   <button
-                    key={chan._id}
+                    key={chan.id}
                     onClick={() => setSelectedChannel(chan)}
                     className={`w-full py-2 px-3.5 text-xs font-extrabold rounded-xl text-left truncate flex items-center gap-1.5 transition-all duration-150 ${
-                      selectedChannel?._id === chan._id
+                      selectedChannel?.id === chan.id
                         ? "bg-gray-100 dark:bg-gray-800 text-indigo-600 dark:text-indigo-400"
                         : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
                     }`}
