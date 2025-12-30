@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
+import { normalizeTalentOpportunities } from "../../lib/apiContracts";
 import RecommendedOpportunities from "./RecommendedOpportunities";
 import OpportunityCard from "./OpportunityCard";
 import ApplicationTracker from "./ApplicationTracker";
@@ -20,24 +21,21 @@ export default function TalentMarketplaceDashboard() {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
       const [oppRes, recRes, appRes] = await Promise.all([
-        axios.get("/api/talent-marketplace/opportunities", { headers }),
-        axios.get("/api/talent-marketplace/recommended", { headers }),
-        axios.get("/api/talent-marketplace/applications", { headers })
+        apiClient.get("/api/talent-marketplace/opportunities"),
+        apiClient.get("/api/talent-marketplace/recommended"),
+        apiClient.get("/api/talent-marketplace/applications")
       ]);
 
-      if (oppRes.data.success) {
-        setOpportunities(oppRes.data.opportunities);
-      }
-      if (recRes.data.success) {
-        setRecommendations(recRes.data.recommendations);
-      }
-      if (appRes.data.success) {
-        setApplications(appRes.data.applications);
-      }
+      const normalized = normalizeTalentOpportunities({
+        opportunities: oppRes.data?.opportunities,
+        recommendations: recRes.data?.recommendations,
+        applications: appRes.data?.applications
+      });
+
+      setOpportunities(normalized.opportunities);
+      setRecommendations(normalized.recommendations);
+      setApplications(normalized.applications);
     } catch (err) {
       console.error("Error loading marketplace data:", err);
       setError(err.response?.data?.message || "Failed to load talent marketplace opportunities.");
@@ -51,17 +49,15 @@ export default function TalentMarketplaceDashboard() {
     setError("");
     setSuccess("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const res = await axios.post(`/api/talent-marketplace/apply/${opportunityId}`, {}, { headers });
+      const res = await apiClient.post(`/api/talent-marketplace/apply/${opportunityId}`);
       if (res.data.success) {
         setSuccess(res.data.message || "Application submitted successfully!");
         // Refresh application state
-        const appRes = await axios.get("/api/talent-marketplace/applications", { headers });
-        if (appRes.data.success) {
-          setApplications(appRes.data.applications);
-        }
+        const appRes = await apiClient.get("/api/talent-marketplace/applications");
+        const normalized = normalizeTalentOpportunities({
+          applications: appRes.data?.applications
+        });
+        setApplications(normalized.applications);
       }
     } catch (err) {
       setError(err.response?.data?.message || "Failed to apply for opportunity.");

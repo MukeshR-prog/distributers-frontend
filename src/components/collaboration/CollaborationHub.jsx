@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, memo } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
+import { normalizeChannels } from "../../lib/apiContracts";
 import ChatWindow from "./ChatWindow";
 import AnnouncementCenter from "./AnnouncementCenter";
 import KnowledgeBase from "./KnowledgeBase";
@@ -18,12 +19,9 @@ function CollaborationHub({ socket, currentUserId, currentUserName }) {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const response = await axios.get("/api/collaboration/channels", { headers });
+      const response = await apiClient.get("/api/collaboration/channels");
       if (response.data.success) {
-        const list = response.data.channels || [];
+        const list = normalizeChannels(response.data);
         setChannels(list);
         if (list.length > 0 && !selectedChannel) {
           setSelectedChannel(list[0]);

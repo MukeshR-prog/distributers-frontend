@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
+import { normalizeCareerProfile } from "../../lib/apiContracts";
 import PromotionReadinessCard from "./PromotionReadinessCard";
 import CareerRoadmap from "./CareerRoadmap";
 import PromotionChecklist from "./PromotionChecklist";
@@ -23,32 +24,27 @@ export default function CareerGrowthDashboard() {
     setError("");
 
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
       if (isRegenerate) {
-        const regenRes = await axios.post("/api/career/regenerate", {}, { headers });
-        if (regenRes.data.success) {
-          setSnapshot(regenRes.data.snapshot);
-        }
-        
-        // Reload profile details to match
-        const profileRes = await axios.get("/api/career/profile", { headers });
-        if (profileRes.data.success) {
-          setProfile(profileRes.data.profile);
-        }
+        const regenRes = await apiClient.post("/api/career/regenerate");
+        const profileRes = await apiClient.get("/api/career/profile");
+        const normalized = normalizeCareerProfile({
+          profile: profileRes.data?.profile,
+          snapshot: regenRes.data?.snapshot
+        });
+        setProfile(normalized.profile);
+        setSnapshot(normalized.snapshot);
       } else {
         const [profileRes, readinessRes] = await Promise.all([
-          axios.get("/api/career/profile", { headers }),
-          axios.get("/api/career/readiness", { headers })
+          apiClient.get("/api/career/profile"),
+          apiClient.get("/api/career/readiness")
         ]);
 
-        if (profileRes.data.success) {
-          setProfile(profileRes.data.profile);
-        }
-        if (readinessRes.data.success) {
-          setSnapshot(readinessRes.data.snapshot);
-        }
+        const normalized = normalizeCareerProfile({
+          profile: profileRes.data?.profile,
+          snapshot: readinessRes.data?.snapshot
+        });
+        setProfile(normalized.profile);
+        setSnapshot(normalized.snapshot);
       }
     } catch (err) {
       console.error("Error loading career progression stats:", err);

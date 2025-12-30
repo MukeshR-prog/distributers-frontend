@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
+import { normalizeLearningProgress } from "../../lib/apiContracts";
 import LearningPathCard from "./LearningPathCard";
 import LearningProgressCard from "./LearningProgressCard";
 import CertificationCard from "./CertificationCard";
@@ -53,9 +54,6 @@ export default function LearningDashboard({ onProfileUpdate }) {
     setLoading(true);
     setError("");
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
       const [
         pathsRes,
         statsRes,
@@ -65,37 +63,37 @@ export default function LearningDashboard({ onProfileUpdate }) {
         certsRes,
         recommendationsRes
       ] = await Promise.all([
-        axios.get("/api/learning/paths", { headers }),
-        axios.get("/api/learning/progress", { headers }),
-        axios.get("/api/learning/development-plan", { headers }).catch(e => {
+        apiClient.get("/api/learning/paths"),
+        apiClient.get("/api/learning/progress"),
+        apiClient.get("/api/learning/development-plan").catch(e => {
           console.warn("Failed to fetch plan:", e);
           return { data: { success: false } };
         }),
-        axios.get("/api/learning/dashboard", { headers }),
-        axios.get("/api/learning/courses", { headers }),
-        axios.get("/api/learning/certifications", { headers }),
-        axios.get("/api/learning/recommendations", { headers })
+        apiClient.get("/api/learning/dashboard"),
+        apiClient.get("/api/learning/courses"),
+        apiClient.get("/api/learning/certifications"),
+        apiClient.get("/api/learning/recommendations")
       ]);
 
-      if (pathsRes.data.success) {
+      if (pathsRes.data?.success) {
         setPaths(pathsRes.data.paths || []);
       }
-      if (statsRes.data.success) {
-        setStats(statsRes.data);
+      if (statsRes.data?.success) {
+        setStats(normalizeLearningProgress(statsRes.data));
       }
-      if (planRes && planRes.data.plan) {
+      if (planRes && planRes.data?.plan) {
         setDevelopmentPlan(planRes.data.plan);
       }
-      if (dashboardRes.data.success) {
-        setDashboardStats(dashboardRes.data);
+      if (dashboardRes.data?.success) {
+        setDashboardStats(normalizeLearningProgress(dashboardRes.data));
       }
-      if (coursesRes.data.success) {
+      if (coursesRes.data?.success) {
         setCourses(coursesRes.data.courses || []);
       }
-      if (certsRes.data.success) {
+      if (certsRes.data?.success) {
         setCertifications(certsRes.data.certifications || []);
       }
-      if (recommendationsRes.data.success) {
+      if (recommendationsRes.data?.success) {
         setRecommendations(recommendationsRes.data.recommendations || []);
       }
     } catch (err) {
@@ -109,10 +107,8 @@ export default function LearningDashboard({ onProfileUpdate }) {
   const handleRegeneratePlan = async () => {
     setRegeneratingPlan(true);
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post("/api/learning/regenerate-plan", {}, { headers });
-      if (res.data.success) {
+      const res = await apiClient.post("/api/learning/regenerate-plan");
+      if (res.data?.success) {
         setDevelopmentPlan(res.data.plan);
       }
     } catch (err) {
@@ -128,10 +124,8 @@ export default function LearningDashboard({ onProfileUpdate }) {
 
   const handleEnroll = async (courseId) => {
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post("/api/learning/enroll", { courseId }, { headers });
-      if (res.data.success) {
+      const res = await apiClient.post("/api/learning/enroll", { courseId });
+      if (res.data?.success) {
         await fetchLearningData();
         if (onProfileUpdate) onProfileUpdate();
       }
@@ -142,10 +136,8 @@ export default function LearningDashboard({ onProfileUpdate }) {
 
   const handleComplete = async (courseId) => {
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post("/api/learning/complete", { courseId, score: 95 }, { headers });
-      if (res.data.success) {
+      const res = await apiClient.post("/api/learning/complete", { courseId, score: 95 });
+      if (res.data?.success) {
         alert(`Congratulations! You passed the course quiz and earned a certification license.`);
         await fetchLearningData();
         if (onProfileUpdate) onProfileUpdate();
@@ -166,10 +158,8 @@ export default function LearningDashboard({ onProfileUpdate }) {
     setQuizFeedback(null);
     setQuizAnswers({});
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.get(`/api/learning/modules/${moduleId}`, { headers });
-      if (res.data.success) {
+      const res = await apiClient.get(`/api/learning/modules/${moduleId}`);
+      if (res.data?.success) {
         setSelectedModule({
           ...res.data.module,
           progress: res.data.progress
@@ -203,17 +193,13 @@ export default function LearningDashboard({ onProfileUpdate }) {
     setSubmittingQuiz(true);
     setQuizFeedback(null);
     try {
-      const token = localStorage.getItem("token") || "";
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-      const res = await axios.post(
+      const res = await apiClient.post(
         "/api/learning/progress",
         {
           moduleId: selectedModule.id,
           answers: answersArray,
           timeSpent: selectedModule.durationMinutes || 10
-        },
-        { headers }
+        }
       );
 
       if (res.data.success) {
