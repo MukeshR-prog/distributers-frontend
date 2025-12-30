@@ -8,6 +8,7 @@ import KPICard from "../../../components/dashboard/KPICard";
 import SectionCard from "../../../components/dashboard/SectionCard";
 import DashboardHeader from "../../../components/dashboard/DashboardHeader";
 import ThemeToggle from "../../../components/common/ThemeToggle";
+import DashboardLayout from "../../../components/common/DashboardLayout";
 import DataTable from "../../../components/table/DataTable";
 import FilterBar from "../../../components/table/FilterBar";
 import ActiveFilterChips from "../../../components/table/ActiveFilterChips";
@@ -1603,62 +1604,20 @@ function AdminDashboardContent() {
     </button>
   );
 
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-50 flex flex-col font-sans">
-      {/* Global Top Navigation */}
-      <div className="bg-white/90 dark:bg-gray-900/90 border-b border-gray-200/80 dark:border-gray-800/80 sticky top-0 z-30 shadow-sm backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center">
-              <div className="h-9 w-9 bg-blue-600 rounded-xl flex items-center justify-center mr-3 shadow-md shadow-blue-500/20">
-                <svg
-                  className="h-5 w-5 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2.5}
-                    d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                  />
-                </svg>
-              </div>
-              <span className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">
-                Distribution System
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <ThemeToggle />
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-red-600 hover:text-red-700 hover:bg-red-50/50 dark:hover:bg-red-950/20 rounded-xl transition-all duration-200 border border-transparent hover:border-red-100 dark:hover:border-red-900/30"
-              >
-                <svg
-                  className="h-4.5 w-4.5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                  />
-                </svg>
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+  const userObj = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem("user") || "{}") : {};
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-grow flex flex-col">
+  return (
+    <DashboardLayout
+      userRole="admin"
+      user={userObj}
+      activeWorkspace={activeTab}
+      setActiveWorkspace={setActiveTab}
+      onLogout={handleLogout}
+    >
+      <div className="space-y-6">
         {/* Success/Error Alerts */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-800 dark:text-red-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
+          <div className="p-4 bg-red-50 dark:bg-red-955/20 border border-red-250/20 text-red-800 dark:text-red-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
               <span className="text-sm font-medium">{error}</span>
               <button
@@ -1674,7 +1633,7 @@ function AdminDashboardContent() {
         )}
 
         {success && (
-          <div className="mb-6 p-4 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 text-green-800 dark:text-green-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
+          <div className="p-4 bg-green-50 dark:bg-green-955/20 border border-green-250/20 text-green-800 dark:text-green-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
               <span className="text-sm font-medium">{success}</span>
               <button
@@ -1772,29 +1731,6 @@ function AdminDashboardContent() {
               : "Track administrative updates, upload status changes, and system modifications."
           }
         />
-
-        {/* Tab Selection Row */}
-        <div className="flex space-x-3 mb-8 overflow-x-auto pb-2 scrollbar-none">
-          <TabButton id="overview" label="Dashboard Overview" />
-          <TabButton id="command-center" label="Operations War Room" />
-          <TabButton id="executive" label="Executive Command Center" />
-          <TabButton id="optimization" label="Workforce Optimization" />
-          <TabButton id="resources" label="Resource Management" />
-          <TabButton id="security" label="Security Center" />
-          <TabButton id="agents" label="Agents" count={agents.length} />
-          <TabButton id="upload" label="Upload & Distribute" />
-          <TabButton id="distributions" label="Distribution History" count={distributions.length} />
-          <TabButton id="analytics" label="Analytics" />
-          <TabButton id="workload" label="Workload Analytics" count={workloadData.length > 0 ? workloadData.length : null} />
-          <TabButton id="reports" label="Reports" count={reports.length} />
-          <TabButton id="automation" label="Automation Center" count={automationRules.length > 0 ? automationRules.length : null} />
-          <TabButton id="activity" label="Activity" />
-          <TabButton id="audit" label="Audit Trail" count={auditTotal > 0 ? auditTotal : null} />
-          <TabButton id="succession" label="Succession Planning" />
-          <TabButton id="simulation" label="Twin Simulation" />
-          <TabButton id="network" label="Network Intelligence" />
-          <TabButton id="workforce-intelligence" label="Workforce Intelligence" />
-        </div>
 
         {/* Tab Content Components */}
         {activeTab === "overview" && (
@@ -3465,7 +3401,7 @@ function AdminDashboardContent() {
           loadDashboardStats();
         }}
       />
-    </div>
+    </DashboardLayout>
   );
 }
 

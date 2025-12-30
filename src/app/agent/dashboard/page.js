@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import dynamic from "next/dynamic";
@@ -11,6 +11,7 @@ import AgentWorkloadSummary from "../../../components/tasks/AgentWorkloadSummary
 import QuickActionsPanel from "../../../components/tasks/QuickActionsPanel";
 import TaskQueueCard from "../../../components/tasks/TaskQueueCard";
 import ThemeToggle from "../../../components/common/ThemeToggle";
+import DashboardLayout from "../../../components/common/DashboardLayout";
 
 // Import workspace components
 import AgentWorkspaceHeader from "../../../components/agent/AgentWorkspaceHeader";
@@ -64,7 +65,7 @@ const CareerGrowthDashboard = dynamic(() => import("../../../components/career/C
 // Dynamic import for Talent Marketplace Dashboard
 const TalentMarketplaceDashboard = dynamic(() => import("../../../components/talent/TalentMarketplaceDashboard"), { ssr: false });
 
-export default function AgentDashboard() {
+function AgentDashboardContent() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -611,44 +612,17 @@ export default function AgentDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-550 flex flex-col font-sans transition-colors duration-200">
-      
-      {/* Top Header */}
-      <div className="bg-white/90 dark:bg-gray-900/90 border-b border-gray-200/80 dark:border-gray-800/80 sticky top-0 z-30 shadow-sm backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
-            <div className="flex items-center">
-              <div className="h-9 w-9 bg-green-600 rounded-xl flex items-center justify-center mr-3 shadow-md shadow-green-500/20">
-                <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-gray-900 dark:text-white tracking-tight">Agent Console</h1>
-                <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Welcome, {agentData.name}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <ThemeToggle />
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-red-650 hover:text-red-700 hover:bg-red-50/50 dark:hover:bg-red-950/20 rounded-xl transition-all border border-transparent hover:border-red-100 dark:hover:border-red-900/30 cursor-pointer"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-grow flex flex-col">
-        
+    <DashboardLayout
+      userRole="agent"
+      user={agentData}
+      activeWorkspace={activeTab}
+      setActiveWorkspace={setActiveTab}
+      onLogout={handleLogout}
+    >
+      <div className="space-y-6">
         {/* Success/Error Alerts */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-955/20 border border-red-200 dark:border-red-900/30 text-red-800 dark:text-red-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
+          <div className="p-4 bg-red-50 dark:bg-red-955/20 border border-red-200 dark:border-red-900/30 text-red-800 dark:text-red-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
               <span className="text-xs font-bold">{error}</span>
               <button onClick={() => setError("")} className="ml-4 text-red-600 dark:text-red-400 hover:text-red-850 dark:hover:text-red-300 focus:outline-none">
@@ -661,7 +635,7 @@ export default function AgentDashboard() {
         )}
 
         {success && (
-          <div className="mb-6 p-4 bg-green-50 dark:bg-green-955/20 border border-green-200 dark:border-green-900/30 text-green-800 dark:text-green-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
+          <div className="p-4 bg-green-50 dark:bg-green-955/20 border border-green-200 dark:border-green-900/30 text-green-800 dark:text-green-400 rounded-2xl relative shadow-sm transition-all animate-in fade-in slide-in-from-top-2">
             <div className="flex justify-between items-start">
               <span className="text-xs font-bold">{success}</span>
               <button onClick={() => setSuccess("")} className="ml-4 text-green-600 dark:text-green-400 hover:text-green-850 dark:hover:text-green-300 focus:outline-none">
@@ -672,140 +646,6 @@ export default function AgentDashboard() {
             </div>
           </div>
         )}
-
-        {/* Tab Selection Navigation */}
-        <div className="flex border-b border-gray-200 dark:border-gray-800 mb-8 self-start w-full sm:w-auto overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => setActiveTab("workspace")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "workspace"
-                ? "border-green-600 text-green-700 dark:text-green-450"
-                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-            </svg>
-            Workspace Overview
-          </button>
-          <button
-            onClick={() => setActiveTab("tasks")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "tasks"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
-            </svg>
-            Task Queue ({records.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("analytics")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "analytics"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z" />
-            </svg>
-            Performance Analytics
-          </button>
-          <button
-            onClick={() => setActiveTab("coaching")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "coaching"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-            </svg>
-            Coaching Insights
-          </button>
-          <button
-            onClick={() => setActiveTab("achievements")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "achievements"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5a2 2 0 10-2 2h2zm0 0h4m-8 0H4a2 2 0 00-2 2v3a2 2 0 002 2h4m8-11H20a2 2 0 012 2v3a2 2 0 01-2 2h-4m-11 0h14" />
-            </svg>
-            Achievements & Badges
-          </button>
-          <button
-            onClick={() => setActiveTab("collaboration")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "collaboration"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-            Collaboration Hub
-          </button>
-          <button
-            onClick={() => setActiveTab("copilot")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "copilot"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-550 hover:text-gray-700 dark:hover:text-gray-300"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-            </svg>
-            AI Copilot
-          </button>
-          <button
-            onClick={() => setActiveTab("learning")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "learning"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-white"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.22 4 2.22V20" />
-            </svg>
-            Learning & Certifications
-          </button>
-          <button
-            onClick={() => setActiveTab("career")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "career"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-white"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-            </svg>
-            Career Growth
-          </button>
-          <button
-            onClick={() => setActiveTab("talent")}
-            className={`py-3 px-6 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "talent"
-                ? "border-green-600 text-green-700 dark:text-green-455"
-                : "border-transparent text-gray-555 hover:text-gray-700 dark:hover:text-white"
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-            Talent Marketplace
-          </button>
-        </div>
 
         {/* Tab Contents: Workspace */}
         {activeTab === "workspace" && (
@@ -1563,6 +1403,18 @@ export default function AgentDashboard() {
         )}
 
       </div>
-    </div>
+    </DashboardLayout>
+  );
+}
+
+export default function AgentDashboard() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+      </div>
+    }>
+      <AgentDashboardContent />
+    </Suspense>
   );
 }
