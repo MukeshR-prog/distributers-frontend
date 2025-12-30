@@ -9,6 +9,7 @@ import SectionCard from "../../../components/dashboard/SectionCard";
 import DashboardHeader from "../../../components/dashboard/DashboardHeader";
 import ThemeToggle from "../../../components/common/ThemeToggle";
 import DashboardLayout from "../../../components/common/DashboardLayout";
+import DashboardSkeleton from "../../../components/common/DashboardSkeleton";
 import DataTable from "../../../components/table/DataTable";
 import FilterBar from "../../../components/table/FilterBar";
 import ActiveFilterChips from "../../../components/table/ActiveFilterChips";
@@ -73,42 +74,42 @@ const ExecutiveInsightsPanel = dynamic(() => import("../../../components/executi
 
 const OperationsWarRoom = dynamic(() => import("../../../components/command-center/OperationsWarRoom"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Operations War Room...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const OptimizationDashboard = dynamic(() => import("../../../components/optimization/OptimizationDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Workforce Optimization...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const ResourceDashboard = dynamic(() => import("../../../components/resources/ResourceDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Resource Management...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const SecurityDashboard = dynamic(() => import("../../../components/security/SecurityDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Security Center...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const SuccessionDashboard = dynamic(() => import("../../../components/succession/SuccessionDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Succession Planning...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const SimulationDashboard = dynamic(() => import("../../../components/simulation/SimulationDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Digital Twin Simulator...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const NetworkDashboard = dynamic(() => import("../../../components/network/NetworkDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Network Intelligence...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const WorkforceIntelligenceDashboard = dynamic(() => import("../../../components/workforce-intelligence/WorkforceIntelligenceDashboard"), {
   ssr: false,
-  loading: () => <div className="h-64 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 animate-pulse flex items-center justify-center font-bold text-xs text-gray-400">Loading Workforce Intelligence...</div>
+  loading: () => <DashboardSkeleton />
 });
 
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {

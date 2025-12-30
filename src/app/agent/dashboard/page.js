@@ -12,6 +12,7 @@ import QuickActionsPanel from "../../../components/tasks/QuickActionsPanel";
 import TaskQueueCard from "../../../components/tasks/TaskQueueCard";
 import ThemeToggle from "../../../components/common/ThemeToggle";
 import DashboardLayout from "../../../components/common/DashboardLayout";
+import DashboardSkeleton from "../../../components/common/DashboardSkeleton";
 
 // Import workspace components
 import AgentWorkspaceHeader from "../../../components/agent/AgentWorkspaceHeader";
@@ -51,19 +52,19 @@ const MissionTracker = dynamic(() => import("../../../components/agent-achieveme
 const RewardStore = dynamic(() => import("../../../components/agent-achievements/RewardStore"), { ssr: false });
 
 // Dynamic import for Collaboration Hub
-const CollaborationHub = dynamic(() => import("../../../components/collaboration/CollaborationHub"), { ssr: false });
+const CollaborationHub = dynamic(() => import("../../../components/collaboration/CollaborationHub"), { ssr: false, loading: () => <DashboardSkeleton /> });
 
 // Dynamic import for Copilot Workspace
-const CopilotWorkspace = dynamic(() => import("../../../components/copilot/CopilotWorkspace"), { ssr: false });
+const CopilotWorkspace = dynamic(() => import("../../../components/copilot/CopilotWorkspace"), { ssr: false, loading: () => <DashboardSkeleton /> });
 
 // Dynamic import for Learning Dashboard
-const LearningDashboard = dynamic(() => import("../../../components/learning/LearningDashboard"), { ssr: false });
+const LearningDashboard = dynamic(() => import("../../../components/learning/LearningDashboard"), { ssr: false, loading: () => <DashboardSkeleton /> });
 
 // Dynamic import for Career Growth Dashboard
-const CareerGrowthDashboard = dynamic(() => import("../../../components/career/CareerGrowthDashboard"), { ssr: false });
+const CareerGrowthDashboard = dynamic(() => import("../../../components/career/CareerGrowthDashboard"), { ssr: false, loading: () => <DashboardSkeleton /> });
 
 // Dynamic import for Talent Marketplace Dashboard
-const TalentMarketplaceDashboard = dynamic(() => import("../../../components/talent/TalentMarketplaceDashboard"), { ssr: false });
+const TalentMarketplaceDashboard = dynamic(() => import("../../../components/talent/TalentMarketplaceDashboard"), { ssr: false, loading: () => <DashboardSkeleton /> });
 
 function AgentDashboardContent() {
   const router = useRouter();
