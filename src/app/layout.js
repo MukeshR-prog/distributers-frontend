@@ -1,4 +1,5 @@
 import { ThemeProvider } from "../context/ThemeContext";
+import { DashboardProvider } from "../context/DashboardContext";
 import "./globals.css";
 
 export const metadata = {
@@ -28,7 +29,9 @@ export default function RootLayout({ children }) {
       </head>
       <body className="antialiased min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-950 dark:text-gray-50">
         <ThemeProvider>
-          {children}
+          <DashboardProvider>
+            {children}
+          </DashboardProvider>
         </ThemeProvider>
       </body>
     </html>
