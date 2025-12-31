@@ -112,6 +112,26 @@ const WorkforceIntelligenceDashboard = dynamic(() => import("../../../components
   loading: () => <DashboardSkeleton />
 });
 
+const CollaborationHub = dynamic(() => import("../../../components/collaboration/CollaborationHub"), {
+  ssr: false,
+  loading: () => <DashboardSkeleton />
+});
+
+const LearningDashboard = dynamic(() => import("../../../components/learning/LearningDashboard"), {
+  ssr: false,
+  loading: () => <DashboardSkeleton />
+});
+
+const CareerGrowthDashboard = dynamic(() => import("../../../components/career/CareerGrowthDashboard"), {
+  ssr: false,
+  loading: () => <DashboardSkeleton />
+});
+
+const TalentMarketplaceDashboard = dynamic(() => import("../../../components/talent/TalentMarketplaceDashboard"), {
+  ssr: false,
+  loading: () => <DashboardSkeleton />
+});
+
 const PerformanceChart = dynamic(() => import("../../../components/analytics/PerformanceChart"), {
   ssr: false,
   loading: () => (
@@ -131,6 +151,7 @@ function AdminDashboardContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [socket, setSocket] = useState(null);
   
   // Dashboard statistics
   const [dashboardStats, setDashboardStats] = useState({
@@ -345,7 +366,7 @@ function AdminDashboardContent() {
 
   // Synchronize state with URL parameters (for sharing and back/forward browser navigation)
   useEffect(() => {
-    const tabParam = searchParams.get("tab") || "overview";
+    const tabParam = searchParams.get("workspace") || searchParams.get("tab") || "overview";
     if (tabParam !== activeTab) {
       setActiveTab(tabParam);
     }
@@ -516,13 +537,13 @@ function AdminDashboardContent() {
     const user = JSON.parse(localStorage.getItem("user") || "{}");
     if (!token || user.role !== "admin") return;
 
-    const socket = io(process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000", {
+    const socketInstance = io(process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000", {
       auth: { token }
     });
 
-    socket.emit("join", { userId: user._id || user.id, role: user.role });
+    socketInstance.emit("join", { userId: user._id || user.id, role: user.role });
 
-    socket.on("newUpdatedActivity", (populatedLog) => {
+    socketInstance.on("newUpdatedActivity", (populatedLog) => {
       console.log("🔔 Socket activity log received:", populatedLog);
       setActivities((prev) => [populatedLog, ...prev]);
       
@@ -530,8 +551,10 @@ function AdminDashboardContent() {
       setUnreadCount((count) => count + 1);
     });
 
+    setSocket(socketInstance);
+
     return () => {
-      socket.disconnect();
+      socketInstance.disconnect();
     };
   }, []);
 
@@ -3367,6 +3390,34 @@ function AdminDashboardContent() {
         {activeTab === "workforce-intelligence" && (
           <div className="animate-in fade-in duration-300">
             <WorkforceIntelligenceDashboard />
+          </div>
+        )}
+
+        {activeTab === "collaboration" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <CollaborationHub
+              socket={socket}
+              currentUserId={userObj?._id || userObj?.id}
+              currentUserName={userObj?.name}
+            />
+          </div>
+        )}
+
+        {activeTab === "learning" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <LearningDashboard />
+          </div>
+        )}
+
+        {activeTab === "career" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <CareerGrowthDashboard />
+          </div>
+        )}
+
+        {activeTab === "talent" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <TalentMarketplaceDashboard />
           </div>
         )}
       </div>
