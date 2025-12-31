@@ -2,13 +2,14 @@
 
 import React from "react";
 
-export default function NetworkHealthCard({ data = {}, loading = false }) {
+export default function NetworkHealthCard({ data, loading = false }) {
+  const safeData = data || {};
   const {
     collaborationScore = 80,
     engagementScore = 75,
     knowledgeFlowScore = 85,
     influenceScore = 80 // mapped to Network Health overall average
-  } = data;
+  } = safeData;
 
   const metrics = [
     { label: "Collaboration Index", value: collaborationScore, color: "stroke-blue-600 dark:stroke-blue-500", text: "text-blue-600 dark:text-blue-400" },
