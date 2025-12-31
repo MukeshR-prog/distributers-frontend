@@ -7,6 +7,7 @@ import ChatWindow from "./ChatWindow";
 import AnnouncementCenter from "./AnnouncementCenter";
 import KnowledgeBase from "./KnowledgeBase";
 import TeamPresencePanel from "./TeamPresencePanel";
+import Icon from "../common/Icons";
 
 function CollaborationHub({ socket, currentUserId, currentUserName }) {
   const [activeSection, setActiveSection] = useState("chat"); // 'chat' | 'announcements' | 'knowledge' | 'presence'
@@ -54,10 +55,10 @@ function CollaborationHub({ socket, currentUserId, currentUserName }) {
         {/* Menu selections */}
         <div className="flex flex-col gap-1.5 mt-2">
           {[
-            { id: "chat", title: "Group Team Chat", icon: "💬" },
-            { id: "announcements", title: "Team Announcements", icon: "📢" },
-            { id: "knowledge", title: "Knowledge SOPs", icon: "📓" },
-            { id: "presence", title: "Presence Roster", icon: "👥" }
+            { id: "chat", title: "Group Team Chat", icon: "collaboration" },
+            { id: "announcements", title: "Team Announcements", icon: "announcements" },
+            { id: "knowledge", title: "Knowledge SOPs", icon: "knowledge" },
+            { id: "presence", title: "Presence Roster", icon: "presence" }
           ].map((item) => (
             <button
               key={item.id}
@@ -68,7 +69,7 @@ function CollaborationHub({ socket, currentUserId, currentUserName }) {
                   : "bg-transparent border-transparent text-gray-550 hover:bg-gray-50/50 dark:hover:bg-gray-850 dark:text-gray-400"
               }`}
             >
-              <span className="text-sm shrink-0">{item.icon}</span>
+              <Icon name={item.icon} className="w-5 h-5 shrink-0" />
               <span className="truncate">{item.title}</span>
             </button>
           ))}

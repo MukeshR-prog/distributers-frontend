@@ -3,7 +3,7 @@ export const workspaceRegistry = [
   {
     id: "workspace",
     label: "Workspace Overview",
-    icon: "📋",
+    icon: "workspace",
     category: "Operations",
     roles: ["agent"],
     description: "Daily task view, productivity status, and quick operations summary.",
@@ -11,7 +11,7 @@ export const workspaceRegistry = [
   {
     id: "tasks",
     label: "Task Queue",
-    icon: "⚡",
+    icon: "tasks",
     category: "Operations",
     roles: ["agent"],
     description: "Manage your assigned operational workload, claim tasks, and process queues.",
@@ -19,7 +19,7 @@ export const workspaceRegistry = [
   {
     id: "analytics",
     label: "Performance Analytics",
-    icon: "📈",
+    icon: "analytics",
     category: "Insights",
     roles: ["agent", "admin"],
     description: "Productivity trends, completion times, and SLA compliance metrics.",
@@ -27,7 +27,7 @@ export const workspaceRegistry = [
   {
     id: "coaching",
     label: "AI Coaching",
-    icon: "🧠",
+    icon: "coaching",
     category: "Growth",
     roles: ["agent"],
     description: "Personalized coaching feedback, strengths, and daily focus recommendations.",
@@ -35,7 +35,7 @@ export const workspaceRegistry = [
   {
     id: "achievements",
     label: "Achievements & Rewards",
-    icon: "🏆",
+    icon: "achievements",
     category: "Growth",
     roles: ["agent"],
     description: "Track unlocked badges, XP progression tiers, and redeem points store catalog.",
@@ -43,7 +43,7 @@ export const workspaceRegistry = [
   {
     id: "collaboration",
     label: "Collaboration Centre",
-    icon: "💬",
+    icon: "collaboration",
     category: "Collaboration",
     roles: ["agent", "admin", "executive"],
     description: "Group discussions, team announcements, presence status, and knowledge sharing.",
@@ -51,7 +51,7 @@ export const workspaceRegistry = [
   {
     id: "copilot",
     label: "AI Copilot Workspace",
-    icon: "🤖",
+    icon: "copilot",
     category: "Intelligence",
     roles: ["agent"],
     description: "AI-powered conversation assistant, search guides, and followup drafting.",
@@ -59,7 +59,7 @@ export const workspaceRegistry = [
   {
     id: "learning",
     label: "Learning Center",
-    icon: "🎓",
+    icon: "learning",
     category: "Growth",
     roles: ["agent", "admin", "executive"],
     description: "Enroll in course modules, pass certification quizzes, and grow operational skills.",
@@ -67,7 +67,7 @@ export const workspaceRegistry = [
   {
     id: "career",
     label: "Career Growth",
-    icon: "🚀",
+    icon: "career",
     category: "Growth",
     roles: ["agent", "admin", "executive"],
     description: "Promotion readiness checkpoints, weekly improvement schedules, and roadmaps.",
@@ -75,7 +75,7 @@ export const workspaceRegistry = [
   {
     id: "talent",
     label: "Talent Marketplace",
-    icon: "💼",
+    icon: "talent",
     category: "Growth",
     roles: ["agent", "admin", "executive"],
     description: "Apply for internal special assignments, team projects, and mentorship programs.",
@@ -85,7 +85,7 @@ export const workspaceRegistry = [
   {
     id: "overview",
     label: "Admin Command Center",
-    icon: "⚙️",
+    icon: "overview",
     category: "Operations",
     roles: ["admin"],
     description: "Platform orchestration statistics, active queues, and agent rosters.",
@@ -93,7 +93,7 @@ export const workspaceRegistry = [
   {
     id: "agents",
     label: "Agent Manager",
-    icon: "👥",
+    icon: "agents",
     category: "Operations",
     roles: ["admin"],
     description: "Create agent profiles, update departments, and manage assignments.",
@@ -101,7 +101,7 @@ export const workspaceRegistry = [
   {
     id: "distributions",
     label: "Distribution Jobs",
-    icon: "📦",
+    icon: "distributions",
     category: "Operations",
     roles: ["admin"],
     description: "Audit completed task sets, upload datasets, and distribute assignments.",
@@ -109,7 +109,7 @@ export const workspaceRegistry = [
   {
     id: "workload",
     label: "Workload Balancer",
-    icon: "⚖️",
+    icon: "workload",
     category: "Management",
     roles: ["admin"],
     description: "Monitor agent queues and dynamically reassign overloaded tasks.",
@@ -117,7 +117,7 @@ export const workspaceRegistry = [
   {
     id: "automation",
     label: "Automation Rules",
-    icon: "🔄",
+    icon: "automation",
     category: "Management",
     roles: ["admin"],
     description: "Build trigger criteria and automatic scheduling configurations.",
@@ -125,7 +125,7 @@ export const workspaceRegistry = [
   {
     id: "reports",
     label: "Report Builder",
-    icon: "📄",
+    icon: "reports",
     category: "Insights",
     roles: ["admin"],
     description: "Generate operational statistics, export analytics, and download histories.",
@@ -133,7 +133,7 @@ export const workspaceRegistry = [
   {
     id: "executive",
     label: "Executive Briefing",
-    icon: "👔",
+    icon: "executive",
     category: "Insights",
     roles: ["admin", "executive"],
     description: "SLA compliance rates, business performance grids, and trends.",
@@ -141,7 +141,7 @@ export const workspaceRegistry = [
   {
     id: "commandCenter",
     label: "War Room Panel",
-    icon: "🚨",
+    icon: "commandcenter",
     category: "Intelligence",
     roles: ["admin"],
     description: "Real-time task distribution logs and live operational alerts.",
@@ -149,7 +149,7 @@ export const workspaceRegistry = [
   {
     id: "optimization",
     label: "Optimization Planner",
-    icon: "🛠️",
+    icon: "optimization",
     category: "Intelligence",
     roles: ["admin"],
     description: "AI-powered recommendations to optimize distribution parameters.",
@@ -157,7 +157,7 @@ export const workspaceRegistry = [
   {
     id: "resources",
     label: "Resource Allocator",
-    icon: "🏢",
+    icon: "resources",
     category: "Management",
     roles: ["admin"],
     description: "Allocate team resources, balance operational targets, and assign roles.",
@@ -165,7 +165,7 @@ export const workspaceRegistry = [
   {
     id: "security",
     label: "Security & Auditing",
-    icon: "🛡️",
+    icon: "security",
     category: "Management",
     roles: ["admin"],
     description: "Configure role access policies, security scans, and system settings.",
@@ -173,7 +173,7 @@ export const workspaceRegistry = [
   {
     id: "succession",
     label: "Succession Pipelines",
-    icon: "🎯",
+    icon: "succession",
     category: "Intelligence",
     roles: ["admin", "executive"],
     description: "Identify high-potential leaders and replacement candidates for key roles.",
@@ -181,7 +181,7 @@ export const workspaceRegistry = [
   {
     id: "simulation",
     label: "Digital Twin Twin Simulator",
-    icon: "🔮",
+    icon: "simulation",
     category: "Intelligence",
     roles: ["admin"],
     description: "Simulate hiring, team expansion, or workload shift scenarios.",
@@ -189,7 +189,7 @@ export const workspaceRegistry = [
   {
     id: "network",
     label: "Network Intelligence",
-    icon: "🕸️",
+    icon: "network",
     category: "Intelligence",
     roles: ["admin"],
     description: "Graph collaborative flow, mentorship reach, and communications metrics.",
@@ -197,7 +197,7 @@ export const workspaceRegistry = [
   {
     id: "workforceIntelligence",
     label: "Workforce Intelligence",
-    icon: "💡",
+    icon: "workforceintelligence",
     category: "Intelligence",
     roles: ["admin", "executive"],
     description: "Consolidated system findings, coaching analytics, and executive suggestions.",
@@ -205,7 +205,7 @@ export const workspaceRegistry = [
   {
     id: "activity",
     label: "Live Activity Audit",
-    icon: "🔔",
+    icon: "activity",
     category: "Insights",
     roles: ["admin"],
     description: "Live system activity feed logs, system events, and logs.",
@@ -213,7 +213,7 @@ export const workspaceRegistry = [
   {
     id: "audit",
     label: "Security Audit Log",
-    icon: "📝",
+    icon: "audit",
     category: "Management",
     roles: ["admin"],
     description: "Browse detailed system log history and search logs.",
