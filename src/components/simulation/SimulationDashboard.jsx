@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import apiClient from "../../lib/apiClient";
 
 import ScenarioPlanner from "./ScenarioPlanner";
 import ForecastComparisonCard from "./ForecastComparisonCard";
@@ -32,10 +32,7 @@ export default function SimulationDashboard() {
   const fetchHistory = async () => {
     setHistoryLoading(true);
     try {
-      const token = localStorage.getItem("token");
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/simulation/history`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await apiClient.get("/api/simulation/history");
       if (res.data.success) {
         setHistory(res.data.data || []);
       }
@@ -48,10 +45,7 @@ export default function SimulationDashboard() {
 
   const fetchBaselineAndStrategic = async () => {
     try {
-      const token = localStorage.getItem("token");
-      const res = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/simulation/strategic`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await apiClient.get("/api/simulation/strategic");
       if (res.data.success) {
         if (res.data.baseline) {
           setBaseline(res.data.baseline);
@@ -75,11 +69,9 @@ export default function SimulationDashboard() {
     setError("");
     setSuccess("");
     try {
-      const token = localStorage.getItem("token");
-      const res = await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/simulation/run`,
-        scenarioConfig,
-        { headers: { Authorization: `Bearer ${token}` } }
+      const res = await apiClient.post(
+        "/api/simulation/run",
+        scenarioConfig
       );
       if (res.data.success) {
         const scenario = res.data.data;
@@ -107,11 +99,9 @@ export default function SimulationDashboard() {
   const handleClearHistory = async () => {
     if (!confirm("Are you sure you want to clear all simulation history logs?")) return;
     try {
-      const token = localStorage.getItem("token");
-      await axios.post(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/simulation/clear`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
+      await apiClient.post(
+        "/api/simulation/clear",
+        {}
       );
       setSuccess("Simulation history logs cleared successfully.");
       setTimeout(() => setSuccess(""), 4000);
