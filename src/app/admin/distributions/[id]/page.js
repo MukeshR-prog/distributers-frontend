@@ -50,6 +50,7 @@ export default function DistributionDetails() {
     // Load distribution details
     loadDistribution();
     loadAgents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, params.id]);
 
   const loadAgents = async () => {

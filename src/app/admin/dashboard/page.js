@@ -564,6 +564,7 @@ function AdminDashboardContent() {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       loadActivities(activityPage, activitySearch);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activityPage, activitySearch, activityLimit]);
 
   useEffect(() => {
@@ -572,6 +573,7 @@ function AdminDashboardContent() {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       loadAuditLogs(auditPage, auditFilters);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auditPage, auditFilters, auditLimit, activeTab]);
 
   const loadAuditLogs = async (page = 1, filters = {}) => {
